@@ -1,0 +1,300 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f4f5f8;
+  color: #1b2d2b;
+  font:
+    15px system-ui,
+    "Noto Sans Bengali",
+    sans-serif;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+.market-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  background: #fff;
+  padding: 18px max(20px, calc((100% - 1260px) / 2));
+  border-bottom: 1px solid #e4e8e7;
+}
+.brand {
+  font-size: 23px;
+  font-weight: 900;
+  color: #087e70;
+}
+.market-header nav {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.market-main {
+  max-width: 1260px;
+  margin: 22px auto;
+  padding: 0 16px;
+}
+.crumb {
+  font-size: 13px;
+  color: #667874;
+  margin: 0 0 15px;
+}
+.product-layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 1.1fr) minmax(280px, 1.45fr) minmax(
+      230px,
+      0.95fr
+    );
+  gap: 18px;
+  background: #fff;
+  padding: 20px;
+  border-radius: 15px;
+}
+.hero-photo {
+  aspect-ratio: 1;
+  background: #f3f6f4;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.hero-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.blank-photo {
+  font-size: 80px;
+}
+.thumbs {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.thumb {
+  border: 2px solid #087e70;
+  background: white;
+  border-radius: 7px;
+  width: 65px;
+  height: 65px;
+  padding: 3px;
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.product-info h1 {
+  font-size: clamp(21px, 2.3vw, 29px);
+  line-height: 1.35;
+  margin: 14px 0;
+}
+.pill {
+  display: inline-block;
+  border-radius: 20px;
+  background: #e5f4ec;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.muted {
+  color: #71807b;
+  font-size: 13px;
+}
+.price-large {
+  font-size: 36px;
+  font-weight: 850;
+  color: #e76b21;
+  margin: 22px 0 8px;
+}
+.stock {
+  color: #087e70;
+}
+.quantity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 28px 0 15px;
+}
+.quantity label {
+  margin-right: 14px;
+}
+.quantity button {
+  height: 36px;
+  width: 36px;
+  border: 1px solid #d9e1df;
+  background: #f4f6f5;
+  font-size: 20px;
+  cursor: pointer;
+}
+.quantity input {
+  width: 54px;
+  height: 36px;
+  text-align: center;
+  border: 1px solid #d9e1df;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+}
+.actions button {
+  flex: 1;
+  padding: 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #e76b21;
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+.actions button:first-child {
+  background: #20b1d3;
+}
+.actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.delivery {
+  background: #f8faf9;
+  padding: 20px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.delivery h3 {
+  font-size: 16px;
+}
+.delivery p {
+  line-height: 1.65;
+}
+.delivery hr {
+  border: 0;
+  border-top: 1px solid #e0e8e4;
+  margin: 18px 0;
+}
+.description {
+  margin-top: 32px;
+  border-top: 1px solid #e5e8e7;
+  padding-top: 14px;
+  line-height: 1.8;
+  white-space: pre-line;
+}
+.related,
+.listing {
+  margin: 25px 0;
+}
+.products {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.product {
+  background: #fff;
+  border: 1px solid #e2e8e5;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.visual {
+  display: block;
+  aspect-ratio: 1;
+  background: #f1f4f2;
+}
+.visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.noimage {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 60px;
+}
+.details {
+  padding: 12px;
+}
+.details h3 {
+  font-size: 13px;
+  line-height: 1.4;
+  min-height: 38px;
+}
+.seller {
+  font-size: 11px;
+  color: #74837d;
+}
+.buyrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  margin-top: 9px;
+}
+.price {
+  color: #e76b21;
+  font-size: 17px;
+}
+.add {
+  font-size: 11px;
+  color: #087e70;
+}
+.market-main h2 {
+  font-size: 21px;
+}
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #6e7e79;
+}
+@media (max-width: 1000px) {
+  .product-layout {
+    grid-template-columns: 1fr 1fr;
+  }
+  .delivery {
+    grid-column: 1/-1;
+  }
+  .products {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 620px) {
+  .product-layout {
+    display: block;
+    padding: 12px;
+  }
+  .product-info,
+  .delivery {
+    margin-top: 20px;
+  }
+  .products {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .market-header {
+    padding: 14px;
+  }
+  .market-header nav {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .actions button {
+    padding: 12px 5px;
+  }
+}
+/* V0.7.9 timed promotions */
+.old-price {
+  font-size: 0.73rem;
+  color: #7a8085;
+  margin-left: 0.4rem;
+  white-space: nowrap;
+}
+.sale-note {
+  color: #b94723;
+  font-size: 0.9rem;
+  margin: 0.4rem 0 1rem;
+}
+.buyrow {
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}

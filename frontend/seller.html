@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Seller Workspace | Bongora</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="dashboard-v2.css" />
+  </head>
+  <body data-dashboard="seller">
+    <div class="shell">
+      <aside class="sidebar">
+        <a class="brand" href="/">◈ BONGORA<span>MARKETPLACE</span></a>
+        <p class="side-label">Seller Workspace</p>
+        <nav aria-label="Dashboard navigation">
+          <button type="button" class="nav-item" data-view="overview">
+            <span aria-hidden="true">▦</span> Overview</button
+          ><a
+            class="nav-item"
+            href="/advanced-product.html"
+            style="display: block; text-decoration: none"
+            ><span aria-hidden="true">＋</span> Product Studio</a
+          ><button type="button" class="nav-item" data-view="add">
+            <span aria-hidden="true">▤</span> Basic listing</button
+          ><button type="button" class="nav-item" data-view="approved">
+            <span aria-hidden="true">✓</span> Approved Products</button
+          ><button type="button" class="nav-item" data-view="pending">
+            <span aria-hidden="true">◷</span> Pending Products</button
+          ><button type="button" class="nav-item" data-view="rejected">
+            <span aria-hidden="true">⊘</span> Rejected Products</button
+          ><a class="nav-item" href="/business.html">My Store Profile</a
+          ><button type="button" class="nav-item" data-view="orders">
+            <span aria-hidden="true">▤</span> Orders (COD)</button
+          ><a class="nav-item" href="/service-center.html">Support Inbox</a
+          ><a class="nav-item" href="/inquiries.html">Chatbot inquiries</a
+          ><a class="nav-item" href="/finance.html">Financial Management</a
+          ><a class="nav-item" href="/business.html"
+            >Business Profile & Notices</a
+          >
+        </nav>
+        <div class="side-footer">
+          <a href="/">↗ Visit Marketplace</a
+          ><button id="signout" type="button">↪ Sign Out</button>
+        </div>
+      </aside>
+      <div class="body">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">BONGORA / SELLER</p>
+            <h1 id="page-title">Overview</h1>
+          </div>
+          <div class="account">
+            <a class="ui-secondary" href="/business.html"
+              >Profile &amp; Business</a
+            ><span class="account-dot">◈</span
+            ><span id="welcome">Loading...</span>
+          </div>
+        </header>
+        <main>
+          <p id="message" class="message" role="status" aria-live="polite"></p>
+          <section
+            id="stats"
+            class="stats"
+            aria-label="Overview statistics"
+          ></section>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">WORKSPACE</p>
+                <h2 id="section-title">Overview</h2>
+              </div>
+              <div id="toolbar"></div>
+            </div>
+            <div id="content" aria-live="polite"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="theme.js" defer></script>
+    <script src="/account-nav.js" defer></script>
+    <script src="dashboard-v2.js" defer></script>
+    <a class="workspace-shortcut" href="/chat.html">Messages</a
+    ><a class="workspace-shortcut" href="/account-security.html"
+      >Account security</a
+    ><a class="workspace-shortcut" href="/api/seller/inventory.csv"
+      >Export Inventory CSV</a
+    >
+  </body>
+</html>

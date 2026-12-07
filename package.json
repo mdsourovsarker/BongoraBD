@@ -1,0 +1,25 @@
+{
+  "name": "bongora-development",
+  "private": true,
+  "version": "0.22.0",
+  "scripts": {
+    "test:cart": "node --test tests/cart.test.cjs",
+    "test:browser": "node tests/release.browser.cjs",
+    "test:navbar": "node tests/navbar.browser.cjs",
+    "test:admin-login": "node tests/admin-login.browser.cjs",
+    "test:experience": "node tests/experience.browser.cjs",
+    "test:categories": "node tests/category-dropdown.browser.cjs",
+    "test:business": "node tests/business.browser.cjs",
+    "test:professional": "node tests/professional.browser.cjs",
+    "test:notifications": "node tests/notifications.browser.cjs",
+    "test:wishlist": "node tests/wishlist.browser.cjs",
+    "test:services": "node tests/services.browser.cjs",
+    "test:polish": "node tests/polish.browser.cjs",
+    "test:reauth-download": "node tests/reauth-download.browser.cjs",
+    "test:focus-ui": "node tests/focus-ui.browser.cjs",
+    "test:seo": "node tests/seo-metadata.browser.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

@@ -1,0 +1,8 @@
+[Unit]
+Description=Bounded Bongora SEO audit every two hours
+[Timer]
+OnCalendar=*-*-* 00/2:00:00
+Persistent=true
+RandomizedDelaySec=300
+[Install]
+WantedBy=timers.target

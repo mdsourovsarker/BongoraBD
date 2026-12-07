@@ -1,0 +1,12 @@
+[Unit]
+Description=Bongora verified local backup
+After=local-fs.target
+[Service]
+Type=oneshot
+User=bongora
+Group=bongora
+WorkingDirectory=/srv/bongora
+UMask=0077
+ExecStart=/usr/bin/python3 -B /srv/bongora/deploy/BACKUP.py
+NoNewPrivileges=true
+PrivateTmp=true

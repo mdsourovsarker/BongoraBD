@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Store | Bongora</title>
+    <link rel="stylesheet" href="/market.css" />
+  </head>
+  <body>
+    <header></header>
+    <main class="page-shell">
+      <p id="store-note" role="status"></p>
+      <section class="profile-hero">
+        <div class="profile-cover" id="store-cover"></div>
+        <div class="profile-identity">
+          <div class="profile-avatar" id="store-avatar"></div>
+          <div>
+            <h1 id="store-name" data-no-translate></h1>
+            <p id="store-about" data-no-translate class="subtext"></p>
+            <p id="store-code" class="subtext"></p>
+            <span id="store-rating"></span>
+          </div>
+          <a class="ui-button" id="store-message">Message seller</a>
+        </div>
+      </section>
+      <form id="store-filter" class="filter-bar" style="margin-top: 24px">
+        <label>Search products<input type="search" name="q" /></label
+        ><label
+          >Category<select name="category">
+            <option value="">All categories</option>
+          </select></label
+        ><label
+          >Sort<select name="sort">
+            <option value="new">Newest</option>
+            <option value="low">Price: low to high</option>
+            <option value="high">Price: high to low</option>
+          </select></label
+        ><button class="ui-button">Search</button>
+      </form>
+      <p class="ui-note" id="store-total"></p>
+      <div class="products" id="store-products"></div>
+      <div class="pager" id="store-pager"></div>
+      <section class="ui-card">
+        <h2>Seller reviews</h2>
+        <div id="store-reviews"></div>
+      </section>
+    </main>
+    <script defer src="/store.js"></script>
+  </body>
+</html>

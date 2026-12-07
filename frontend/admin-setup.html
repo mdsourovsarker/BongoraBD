@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>First-Time Admin Setup | Bongora</title>
+    <link rel="stylesheet" href="auth.css" />
+  </head>
+  <body>
+    <header>
+      <nav class="nav">
+        <a href="index.html" class="logo">Bongora</a>
+        <div class="navlinks"><a href="index.html">← Homepage</a></div>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <span class="tag">ONE-TIME SETUP</span>
+        <h1>Bongora Admin তৈরি করুন</h1>
+        <p>
+          এটি শুধু প্রথমবার আপনার কম্পিউটারে চালানোর জন্য। Admin তৈরি হলে Setup
+          বন্ধ হয়ে যাবে।
+        </p>
+        <div class="note">
+          Setup Key দেখতে Bongora ফোল্ডারের
+          <b>backend → admin_setup_key.txt</b> ফাইল খুলুন। এই Key বা Password
+          কাউকে পাঠাবেন না।
+        </div>
+      </section>
+      <section class="panel">
+        <h2>First-Time Admin Setup</h2>
+        <p class="sub" id="status">Checking setup status...</p>
+        <form id="adminSetup">
+          <div class="field">
+            <label for="fullname">নাম</label
+            ><input
+              id="fullname"
+              name="fullname"
+              required
+              minlength="2"
+              maxlength="100"
+              autocomplete="name"
+            />
+          </div>
+          <div class="field">
+            <label for="email">Admin Email (নতুন ইমেইল)</label
+            ><input
+              id="email"
+              name="email"
+              type="email"
+              required
+              autocomplete="email"
+            />
+          </div>
+          <div class="field">
+            <label for="password">Admin Password (কমপক্ষে ৮ অক্ষর)</label
+            ><input
+              id="password"
+              name="password"
+              type="password"
+              minlength="8"
+              required
+              autocomplete="new-password"
+            />
+          </div>
+          <div class="field">
+            <label for="confirm">Confirm Password</label
+            ><input
+              id="confirm"
+              name="confirm"
+              type="password"
+              minlength="8"
+              required
+              autocomplete="new-password"
+            />
+          </div>
+          <div class="field">
+            <label for="setup_key">Setup Key</label
+            ><input
+              id="setup_key"
+              name="setup_key"
+              required
+              autocomplete="off"
+            />
+          </div>
+          <button class="primary" type="submit">Create First Admin →</button>
+          <div
+            class="message"
+            id="message"
+            role="status"
+            aria-live="polite"
+          ></div>
+        </form>
+        <p class="switch">
+          Admin তৈরি আছে? <a href="admin-login.html">Admin Sign In</a>
+        </p>
+      </section>
+    </main>
+    <script src="admin-setup.js" defer></script>
+  </body>
+</html>

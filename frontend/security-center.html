@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Security observations | Bongora</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <a href="/admin.html">← Admin dashboard</a>
+      <h1>Security observations</h1>
+      <p>
+        Local observations for the primary administrator. External email/SMS
+        alerts: Not Connected.
+      </p>
+      <button id="security-refresh" type="button">Refresh observations</button>
+      <p id="security-status" role="status"></p>
+      <div id="security-observations"></div>
+    </main>
+    <script defer src="/security-center.js"></script>
+  </body>
+</html>

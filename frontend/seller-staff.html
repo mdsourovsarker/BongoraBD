@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Store team | Bongora</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <a href="/seller.html" id="staff-back">← Seller workspace</a>
+      <header class="ui-card">
+        <p class="eyebrow">BONGORA / STORE TEAM</p>
+        <h1 id="staff-title">Store team</h1>
+        <p id="staff-intro"></p>
+        <a href="/account-security.html"
+          >Password, sessions &amp; authenticator</a
+        >
+      </header>
+      <p id="staff-status" role="status"></p>
+      <section id="staff-own" class="ui-card" hidden>
+        <h2>My staff profile</h2>
+        <img
+          id="staff-avatar"
+          alt="Your profile photo"
+          width="96"
+          height="96"
+          hidden
+        />
+        <form id="staff-profile">
+          <label
+            >Full name<input
+              name="fullname"
+              minlength="2"
+              maxlength="100"
+              required /></label
+          ><label
+            >Optional profile photo<input
+              name="image"
+              type="file"
+              accept="image/png,image/jpeg,image/webp" /></label
+          ><button>Save profile</button>
+        </form>
+      </section>
+      <section id="staff-owner" class="ui-card" hidden>
+        <h2>Create a store staff account</h2>
+        <p>
+          Each person gets a separate account. Assign only necessary
+          permissions. Email delivery is Not Connected; share the temporary
+          credentials privately. Staff must change the temporary password.
+        </p>
+        <form id="staff-create">
+          <label
+            >Full name<input
+              name="fullname"
+              minlength="2"
+              maxlength="100"
+              required /></label
+          ><label
+            >Email<input
+              name="email"
+              type="email"
+              maxlength="254"
+              required
+              autocomplete="off" /></label
+          ><label
+            >Temporary password<input
+              name="password"
+              type="password"
+              minlength="8"
+              maxlength="128"
+              required
+              autocomplete="new-password" /></label
+          ><label>Staff role<select name="staff_role"></select></label
+          ><button>Create store staff</button>
+        </form>
+        <div id="store-staff-list"></div>
+        <h2>Store access history</h2>
+        <div id="store-staff-history"></div>
+      </section>
+      <section class="ui-card" id="staff-catalogue" hidden>
+        <h2>Store catalogue</h2>
+        <nav id="staff-product-tools"></nav>
+        <div id="staff-products"></div>
+      </section>
+      <section id="staff-orders" class="ui-card" hidden>
+        <h2>Store orders</h2>
+        <div id="staff-order-list"></div>
+      </section>
+      <section id="staff-support" class="ui-card" hidden>
+        <h2>Customer conversations</h2>
+        <a href="/service-center.html">Open store support inbox</a>
+      </section>
+    </main>
+    <script defer src="/seller-staff.js"></script>
+  </body>
+</html>

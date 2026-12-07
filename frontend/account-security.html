@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Account Security | Bongora</title>
+  </head>
+  <body class="security-page">
+    <main class="security-main">
+      <a class="utility-back" href="/profile.html">← Account overview</a>
+      <h1>Change password</h1>
+      <p>
+        Enter your current password. All sessions will be signed out after
+        changing it.
+      </p>
+      <form id="f">
+        <label for="old">Current password</label
+        ><input
+          id="old"
+          type="password"
+          autocomplete="current-password"
+          required
+        /><label for="new">New password (8+ characters)</label
+        ><input
+          id="new"
+          type="password"
+          minlength="8"
+          maxlength="128"
+          autocomplete="new-password"
+          required
+        /><label for="confirm">Confirm new password</label
+        ><input
+          id="confirm"
+          type="password"
+          minlength="8"
+          maxlength="128"
+          autocomplete="new-password"
+          required
+        /><button>Update password</button>
+      </form>
+      <p id="msg" role="status" aria-live="polite"></p>
+      <section>
+        <h2>Active sessions</h2>
+        <p>
+          Review up to 100 active sessions. Older sessions may have no device
+          information.
+        </p>
+        <button type="button" id="refresh-sessions">Refresh sessions</button>
+        <div id="session-list" aria-live="polite"></div>
+        <form id="revoke-all">
+          <label for="revoke-password"
+            >Current password to sign out all devices</label
+          ><input
+            id="revoke-password"
+            type="password"
+            autocomplete="current-password"
+            maxlength="128"
+            required
+          /><button>Sign out all devices</button>
+        </form>
+        <p id="sessions-status" role="status"></p>
+      </section>
+      <section id="mfa-controls" hidden>
+        <h2>Authenticator protection</h2>
+        <p>
+          Use an authenticator app. Save recovery codes privately before
+          enabling production enforcement.
+        </p>
+        <form id="mfa-form">
+          <label
+            >Current password<input
+              name="password"
+              type="password"
+              maxlength="128"
+              autocomplete="current-password"
+              required /></label
+          ><label
+            >Authenticator or recovery code<input
+              name="code"
+              maxlength="64"
+              autocomplete="one-time-code" /></label
+          ><button type="submit" name="action" value="setup">
+            Set up authenticator</button
+          ><button type="submit" name="action" value="enable">Enable MFA</button
+          ><button type="submit" name="action" value="disable">
+            Disable MFA
+          </button>
+        </form>
+        <pre
+          id="mfa-result"
+          style="white-space: pre-wrap; overflow-wrap: anywhere"
+          role="status"
+        ></pre>
+      </section>
+      <section id="analytics-controls" hidden>
+        <h2>Optional shopping analytics</h2>
+        <p>
+          Off by default. Allow first-party product/cart views and campaign
+          attribution for your signed-in purchases. No advertising cookies,
+          external sharing, form values or full URLs are collected. Events and
+          attribution links have a 90-day retention policy; withdraw to delete
+          your derived analytics. Orders and financial records stay intact.
+        </p>
+        <form id="analytics-consent-form">
+          <label
+            ><input type="checkbox" name="enabled" /> Allow optional shopping
+            analytics</label
+          ><button>Save analytics preference</button>
+        </form>
+        <p id="analytics-result" role="status"></p>
+      </section>
+    </main>
+    <script defer src="/account-security.js"></script>
+  </body>
+</html>

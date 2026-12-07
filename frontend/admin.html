@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Marketplace Control | Bongora</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="dashboard-v2.css" />
+    <link rel="stylesheet" href="/website-v087.css" />
+  </head>
+  <body data-dashboard="admin">
+    <div class="shell">
+      <aside class="sidebar">
+        <a class="brand" href="/">◈ BONGORA<span>MARKETPLACE</span></a>
+        <p class="side-label">Marketplace Control</p>
+        <nav aria-label="Dashboard navigation">
+          <button type="button" class="nav-item" data-view="overview">
+            <span aria-hidden="true">▦</span> Overview</button
+          ><button type="button" class="nav-item" data-view="sellers">
+            <span aria-hidden="true">▣</span> Seller List</button
+          ><button type="button" class="nav-item" data-view="applications">
+            <span aria-hidden="true">◷</span> Pending Sellers</button
+          ><button type="button" class="nav-item" data-view="approved">
+            <span aria-hidden="true">✓</span> Approved Products</button
+          ><button type="button" class="nav-item" data-view="pending">
+            <span aria-hidden="true">◷</span> Pending Products</button
+          ><button type="button" class="nav-item" data-view="rejected">
+            <span aria-hidden="true">⊘</span> Rejected Products</button
+          ><button type="button" class="nav-item" data-view="website">
+            <span aria-hidden="true">✦</span> Website Management</button
+          ><button type="button" class="nav-item" data-view="orders">
+            <span aria-hidden="true">▤</span> Orders (COD)</button
+          ><a class="nav-item" href="/service-center.html">Support Inbox</a
+          ><a class="nav-item" href="/chat.html">Messages</a
+          ><a class="nav-item" href="/inquiries.html">Chatbot inquiries</a
+          ><a class="nav-item" href="/admin-category-requests.html"
+            >Subcategory Approvals ↗</a
+          ><a class="nav-item" href="/account-security.html">Account security</a
+          ><a class="nav-item" href="/admin-support.html">User Support</a
+          ><a class="nav-item" href="/workspace.html">SEO &amp; Marketing</a
+          ><a class="nav-item" href="/finance.html">Financial Management</a
+          ><a class="nav-item" href="/moderation.html">Review moderation</a
+          ><a class="nav-item" href="/business.html"
+            >Business Profile & Notices</a
+          >
+        </nav>
+        <div class="side-footer">
+          <a href="/">↗ Visit Marketplace</a
+          ><button id="signout" type="button">↪ Sign Out</button>
+        </div>
+      </aside>
+      <div class="body">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">BONGORA / ADMIN</p>
+            <h1 id="page-title">Overview</h1>
+          </div>
+          <div class="account">
+            <a class="ui-secondary" href="/business.html"
+              >Profile &amp; Business</a
+            ><span class="account-dot">◈</span
+            ><span id="welcome">Loading...</span>
+          </div>
+        </header>
+        <main>
+          <p id="message" class="message" role="status" aria-live="polite"></p>
+          <section
+            id="stats"
+            class="stats"
+            aria-label="Overview statistics"
+          ></section>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">WORKSPACE</p>
+                <h2 id="section-title">Overview</h2>
+              </div>
+              <div id="toolbar"></div>
+            </div>
+            <div id="content" aria-live="polite"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="theme.js" defer></script>
+    <script src="website-manager.js" defer></script>
+    <script src="dashboard-v2.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+[Unit]
+Description=Bongora verified encrypted backup copy
+[Service]
+Type=oneshot
+User=bongora
+Group=bongora
+WorkingDirectory=/srv/bongora
+EnvironmentFile=/etc/bongora-backup.env
+ExecStart=/srv/bongora/.venv/bin/python -B /srv/bongora/deploy/BACKUP_ENCRYPTED.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true

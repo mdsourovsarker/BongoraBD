@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>My Profile | Bongora</title>
+  </head>
+  <body>
+    <header></header>
+    <main class="page-shell">
+      <p id="notice" class="ui-note" role="status" aria-live="polite"></p>
+      <section class="profile-hero">
+        <div class="profile-cover" id="profile-cover">
+          <button
+            class="ui-secondary"
+            type="button"
+            data-upload="cover"
+            data-i18n="editCover"
+          >
+            Edit cover
+          </button>
+        </div>
+        <div class="profile-identity">
+          <button
+            class="profile-avatar"
+            id="profile-avatar"
+            type="button"
+            data-upload="avatar"
+            aria-label="Change profile picture"
+          ></button>
+          <div>
+            <h1 id="profile-name" data-no-translate></h1>
+            <p class="subtext" data-i18n="yourSpace">
+              Your own corner of Bongora.
+            </p>
+          </div>
+          <button
+            class="ui-button"
+            id="edit-profile"
+            type="button"
+            data-i18n="editProfile"
+          >
+            Edit profile
+          </button>
+        </div>
+        <nav class="profile-tabs" aria-label="Profile sections">
+          <button
+            type="button"
+            data-tab="overview"
+            class="active"
+            data-i18n="overview"
+          >
+            Overview</button
+          ><button type="button" data-tab="orders" data-i18n="orders">
+            My Orders</button
+          ><button type="button" data-tab="wishlist" data-i18n="wishlist">
+            Wishlist</button
+          ><button type="button" data-tab="reviews" data-i18n="reviews">
+            Reviews</button
+          ><button type="button" data-tab="addresses" data-i18n="addresses">
+            Address Book</button
+          ><button type="button" data-tab="settings" data-i18n="settings">
+            Settings
+          </button>
+        </nav>
+      </section>
+      <div class="profile-layout">
+        <aside>
+          <section class="ui-card profile-about">
+            <p class="eyebrow" data-i18n="privateAccount">PRIVATE ACCOUNT</p>
+            <h3 data-i18n="accountDetails">Account details</h3>
+            <p id="profile-email" data-no-translate></p>
+            <p id="profile-phone"></p>
+            <p class="ui-note" data-i18n="profilePrivacy">
+              Your contact and delivery details are visible only to you and
+              authorized order staff.
+            </p>
+            <a
+              href="/account-security.html"
+              class="ui-secondary"
+              data-i18n="security"
+              >Account security</a
+            >
+          </section>
+          <section class="ui-card">
+            <h3 data-i18n="needHelp">Need a hand?</h3>
+            <p class="ui-note" data-i18n="helpIntro">
+              Our support inbox keeps your conversations in one place.
+            </p>
+            <a
+              href="/service-center.html"
+              class="ui-secondary"
+              data-i18n="support"
+              >Support Center</a
+            >
+          </section>
+        </aside>
+        <section id="profile-content" aria-live="polite"></section>
+      </div>
+    </main>
+    <script defer src="/profile.js"></script>
+  </body>
+</html>

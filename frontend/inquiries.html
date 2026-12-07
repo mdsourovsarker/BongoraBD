@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Chatbot inquiries | Bongora</title>
+  </head>
+  <body>
+    <header></header>
+    <main class="page-shell">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">BONGORA / SUPPORT</p>
+          <h1>Chatbot inquiries</h1>
+          <p class="subtext">
+            Review customer requests handed off from the Bongora chat assistant.
+          </p>
+        </div>
+        <a class="ui-button" href="/service-center.html">Support inbox</a>
+      </div>
+      <nav class="services-nav" aria-label="Support navigation">
+        <a href="/admin.html" data-inquiry-admin-link hidden>Admin dashboard</a>
+        <a href="/seller.html" data-inquiry-seller-link hidden>Seller dashboard</a>
+      </nav>
+      <p id="inquiry-status" role="status" aria-live="polite" class="ui-note"></p>
+      <div class="inquiry-toolbar">
+        <form id="inquiry-filters" class="filter-bar">
+          <label>
+            <span>Search inquiries</span>
+            <input
+              class="ui-input"
+              type="search"
+              name="q"
+              maxlength="100"
+              autocomplete="off"
+              placeholder="Customer, product, seller or message"
+            />
+          </label>
+          <label>
+            <span>Status</span>
+            <select class="ui-input" name="status">
+              <option value="">All statuses</option>
+              <option value="new">New</option>
+              <option value="in_progress">In progress</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </label>
+          <button class="ui-button" type="submit">Search</button>
+        </form>
+      </div>
+      <div class="inquiry-shell">
+        <aside class="inquiry-sidebar" aria-labelledby="inquiry-list-heading">
+          <div class="inquiry-sidebar-head">
+            <h2 id="inquiry-list-heading">Inquiries</h2>
+            <span id="inquiry-count" aria-live="polite"></span>
+          </div>
+          <div id="inquiry-list" class="conversation-list"></div>
+          <div class="inquiry-pagination">
+            <button type="button" class="ui-button" id="inquiry-previous" disabled>
+              Previous
+            </button>
+            <span id="inquiry-page" aria-live="polite"></span>
+            <button type="button" class="ui-button" id="inquiry-next" disabled>
+              Next
+            </button>
+          </div>
+        </aside>
+        <section class="inquiry-detail" aria-label="Inquiry details">
+          <div id="inquiry-detail-empty" class="inquiry-empty">
+            <span aria-hidden="true">✳</span>
+            <h2 id="inquiry-empty-heading">Choose an inquiry</h2>
+            <p>Customer details and the related conversation will appear here.</p>
+          </div>
+          <article id="inquiry-detail" hidden>
+            <div class="inquiry-detail-heading">
+              <div>
+                <p class="eyebrow" data-inquiry-reference></p>
+                <h2 id="inquiry-detail-heading" data-inquiry-customer></h2>
+                <p class="subtext" data-inquiry-context></p>
+                <p class="inquiry-order-note" data-inquiry-order-note hidden></p>
+              </div>
+              <form id="inquiry-status-form" class="inquiry-status-form">
+                <label for="inquiry-status-select">Status</label>
+                <select class="ui-input" id="inquiry-status-select" name="status">
+                  <option value="new">New</option>
+                  <option value="in_progress">In progress</option>
+                  <option value="resolved">Resolved</option>
+                </select>
+                <button class="ui-button" type="submit">Save status</button>
+              </form>
+            </div>
+            <div class="inquiry-meta" data-inquiry-meta></div>
+            <div
+              id="inquiry-messages"
+              class="message-stream"
+              role="log"
+              aria-label="Inquiry conversation"
+              aria-live="polite"
+            ></div>
+            <a class="inquiry-open-conversation" data-inquiry-conversation hidden>
+              Open in support inbox
+            </a>
+          </article>
+        </section>
+      </div>
+      <p class="ui-note">
+        Seller accounts only see inquiries for products in their own store.
+        General inquiries are visible to administrators.
+      </p>
+    </main>
+    <script defer src="/inquiries.js"></script>
+  </body>
+</html>

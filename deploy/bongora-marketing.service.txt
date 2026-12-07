@@ -1,0 +1,13 @@
+[Unit]
+Description=Bongora bounded local marketing outbox and retention
+[Service]
+Type=oneshot
+User=bongora
+Group=bongora
+WorkingDirectory=/srv/bongora
+EnvironmentFile=/etc/bongora.env
+# Replace actor id with an active authorized primary Admin/Marketing account.
+ExecStart=/srv/bongora/.venv/bin/python /srv/bongora/Run_Marketing_Jobs.py --database /srv/bongora/backend/bongora.sqlite3 --actor-id 1 --base-url https://YOUR_REAL_DOMAIN --apply
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true

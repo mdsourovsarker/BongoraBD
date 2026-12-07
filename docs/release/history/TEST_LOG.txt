@@ -1,0 +1,25 @@
+test_additive_migration_preserves_records (__main__.ExperienceTests.test_additive_migration_preserves_records) ... ok
+test_address_ownership_default_and_legacy_orders (__main__.ExperienceTests.test_address_ownership_default_and_legacy_orders) ... ok
+test_admin_backup_export_contains_consistent_database (__main__.ExperienceTests.test_admin_backup_export_contains_consistent_database) ... ok
+test_auth_rate_limit_and_origin (__main__.ExperienceTests.test_auth_rate_limit_and_origin) ... ok
+test_categories_discount_private_seo_and_scripts (__main__.ExperienceTests.test_categories_discount_private_seo_and_scripts) ... ok
+test_category_assets_footer_and_fonts (__main__.ExperienceTests.test_category_assets_footer_and_fonts) ... ok
+test_concurrent_last_stock_and_idempotency (__main__.ExperienceTests.test_concurrent_last_stock_and_idempotency) ... ok
+test_existing_chat_unread_and_duplicate_start (__main__.ExperienceTests.test_existing_chat_unread_and_duplicate_start) ... ok
+test_filtered_order_access_and_financial_scope (__main__.ExperienceTests.test_filtered_order_access_and_financial_scope) ... ok
+test_finance_snapshots_payout_refund (__main__.ExperienceTests.test_finance_snapshots_payout_refund) ... ok
+test_inactive_variant_cancellation_does_not_create_standard_stock (__main__.ExperienceTests.test_inactive_variant_cancellation_does_not_create_standard_stock) ... ok
+test_order_lifecycle_cancellation_history (__main__.ExperienceTests.test_order_lifecycle_cancellation_history) ... ok
+test_permission_matrix (__main__.ExperienceTests.test_permission_matrix) ... ok
+test_private_media_and_profile_scope (__main__.ExperienceTests.test_private_media_and_profile_scope) ... ok
+test_public_origin_secure_cookie_and_invoice_permissions (__main__.ExperienceTests.test_public_origin_secure_cookie_and_invoice_permissions) ... ok
+test_read_unread_is_per_user_and_authorized (__main__.ExperienceTests.test_read_unread_is_per_user_and_authorized) ... ok
+test_readiness_report_is_read_only_and_does_not_approve_deployment (__main__.ExperienceTests.test_readiness_report_is_read_only_and_does_not_approve_deployment) ... ok
+test_registration_approval_product_flow (__main__.ExperienceTests.test_registration_approval_product_flow) ... ok
+test_reviews_verified_and_author_or_admin_only (__main__.ExperienceTests.test_reviews_verified_and_author_or_admin_only) ... ok
+test_ticket_ownership_and_seller_support (__main__.ExperienceTests.test_ticket_ownership_and_seller_support) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 11.880s
+
+OK

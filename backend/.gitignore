@@ -1,0 +1,4 @@
+bongora.sqlite3
+bongora.sqlite3-*
+uploads/
+__pycache__/

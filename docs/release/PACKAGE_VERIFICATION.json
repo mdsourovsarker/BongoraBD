@@ -1,0 +1,8 @@
+{
+  "zip": "Bongora_0.11.0_Update.zip",
+  "zip_integrity": "passed",
+  "clean_install_startup_health_and_pages": "passed",
+  "full_zip_safe_update_on_disposable_project": "passed",
+  "recovery_zip_integrity": "passed",
+  "original_database_hash_unchanged": true
+}

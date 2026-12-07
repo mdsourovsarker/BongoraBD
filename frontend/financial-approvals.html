@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Financial approvals | Bongora</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <a href="/finance.html">← Financial management</a>
+      <h1>Financial approvals</h1>
+      <p>
+        Large refunds and payouts require a different authorized reviewer.
+        Approval alone does not move money: the original requester must execute
+        the unchanged operation. Payment providers remain Not Connected.
+      </p>
+      <p id="approval-status" role="status"></p>
+      <section class="ui-card">
+        <h2>Approval thresholds</h2>
+        <form id="approval-policy">
+          <label
+            >Refund threshold (BDT)<input
+              name="refund"
+              type="text"
+              inputmode="decimal"
+              required /></label
+          ><label
+            >Payout threshold (BDT)<input
+              name="payout"
+              type="text"
+              inputmode="decimal"
+              required /></label
+          ><button>Save policy</button>
+        </form>
+      </section>
+      <form id="approval-filter">
+        <label
+          >Status<select name="status">
+            <option value="pending">Pending review</option>
+            <option value="approved">Approved, awaiting execution</option>
+            <option value="rejected">Rejected</option>
+            <option value="consumed">Executed</option>
+          </select></label
+        ><button>Apply filter</button>
+      </form>
+      <div id="approval-list"></div>
+      <button id="approval-previous" type="button">Previous</button
+      ><button id="approval-next" type="button">Next</button>
+    </main>
+    <script defer src="/financial-approvals.js"></script>
+  </body>
+</html>

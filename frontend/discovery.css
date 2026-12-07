@@ -1,0 +1,404 @@
+@font-face {
+  font-family: Montserrat;
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url("/fonts/montserrat-variable.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20CF;
+}
+@font-face {
+  font-family: "Noto Sans Bengali";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/noto-sans-bengali-variable.woff2") format("woff2");
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+}
+body,
+input,
+select,
+textarea,
+button {
+  font-family:
+    Inter, "Noto Sans Bengali", "Noto Sans Arabic", "Noto Sans Devanagari",
+    sans-serif !important;
+}
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.hero h1,
+.intro h1,
+.product-info h1 {
+  font-family:
+    Montserrat, "Noto Sans Bengali", "Noto Sans Arabic", "Noto Sans Devanagari",
+    sans-serif !important;
+  line-height: 1.35;
+}
+.mobile-menu-toggle,
+.mobile-bottom,
+#customer-menu {
+  display: none;
+}
+.listing-tools {
+  align-items: end;
+}
+.listing-tools label {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.listing-tools input,
+.listing-tools select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#catalogue[aria-busy="true"] {
+  opacity: 0.65;
+}
+.seo-fields {
+  border: 1px solid #d9e5df;
+  border-radius: 14px;
+  padding: 20px;
+  margin-block: 18px;
+  background: #f8fbf9;
+}
+.seo-fields form {
+  display: grid;
+  gap: 14px;
+}
+.seo-fields input,
+.seo-fields textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px;
+  border: 1px solid #b8cec1;
+  border-radius: 8px;
+}
+.seo-fields .image-alt-row {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.seo-fields .image-alt-row img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  background: white;
+  border-radius: 8px;
+}
+.seo-fields button {
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 9px;
+  background: #087e70;
+  color: white;
+  justify-self: start;
+}
+.seo-url {
+  overflow-wrap: anywhere;
+}
+.top,
+.announcement-bar,
+.announcement,
+.top-strip {
+  position: relative;
+  padding-inline-end: 32px;
+}
+[data-dismiss-announcement] {
+  position: absolute;
+  inset-inline-end: 5px;
+  top: 0;
+  bottom: 0;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 4px 10px;
+  font-size: 22px;
+  cursor: pointer;
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  body:has(.mobile-bottom) {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  .b-nav .b-nav-main {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 8px 10px;
+    width: calc(100% - 28px);
+    padding-block: 8px 12px;
+  }
+  .b-nav .b-logo {
+    font-size: 25px;
+    letter-spacing: -1px;
+    justify-self: start;
+    line-height: 44px;
+  }
+  .b-nav .mobile-menu-toggle {
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    background: transparent;
+    min-height: 44px;
+    width: 40px;
+    color: #153a32;
+    border: 0;
+  }
+  .b-nav .mobile-menu-toggle svg {
+    width: 23px;
+    height: 23px;
+  }
+  .b-nav .navright {
+    gap: 10px;
+    min-width: 0;
+  }
+  .b-nav .navright > .language-picker,
+  .b-nav .navright > a[href="/wishlist.html"] {
+    display: none !important;
+  }
+  .b-nav .navright .b-tool {
+    gap: 4px;
+    min-width: 40px;
+    justify-content: center;
+  }
+  .b-nav .navright .b-account summary {
+    min-width: 40px;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .b-nav .b-search {
+    grid-column: 1/-1;
+    grid-row: 2;
+    height: 44px;
+    gap: 8px;
+    padding-inline-start: 12px;
+  }
+  .b-nav .b-search input {
+    font-size: 13px;
+  }
+  .b-nav .b-search button {
+    padding-inline: 16px;
+    font-size: 13px;
+  }
+  .b-nav .b-nav-border,
+  .b-nav > .b-nav-links {
+    display: none !important;
+  }
+  .b-nav .b-account-menu {
+    inset-inline-end: 0;
+    right: auto;
+  }
+  .mobile-bottom {
+    display: grid;
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: #fff;
+    border-top: 1px solid #dfe9e2;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    z-index: 70;
+    box-shadow: 0 -3px 18px #153c3209;
+  }
+  .mobile-bottom a {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    text-decoration: none;
+    color: #5d7169;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 10px;
+  }
+  .mobile-bottom svg {
+    width: 21px;
+    height: 21px;
+  }
+  .mobile-bottom a[aria-current="page"] {
+    color: #087e70;
+    background: #eaf5ef;
+  }
+  #customer-menu[open] {
+    display: block;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    margin: 0;
+    width: min(350px, 88vw);
+    max-width: 88vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    color: #173a31;
+    box-sizing: border-box;
+    overflow: auto;
+  }
+  #customer-menu::backdrop {
+    background: #102c2566;
+  }
+  #customer-menu .customer-menu-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #dfe9e2;
+    padding: 18px;
+  }
+  #customer-menu .customer-menu-head h2 {
+    font-size: 20px;
+    margin: 0;
+  }
+  #customer-menu [data-close-menu] {
+    border: 0;
+    background: #edf4f0;
+    border-radius: 8px;
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+    color: #173a31;
+  }
+  #customer-menu nav {
+    display: grid;
+    padding: 12px 16px;
+    gap: 4px;
+  }
+  #customer-menu nav > a {
+    padding: 13px 12px;
+    min-height: 44px;
+    box-sizing: border-box;
+    text-decoration: none;
+    color: #173a31;
+    border-radius: 9px;
+    font-weight: 600;
+  }
+  #customer-menu nav > a:hover {
+    background: #edf6f0;
+  }
+  #customer-menu .mobile-languages {
+    padding: 18px;
+    border-top: 1px solid #e0e9e3;
+  }
+  #customer-menu .mobile-languages p {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  #customer-menu .mobile-languages > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  #customer-menu [data-language] {
+    min-height: 44px;
+    padding: 9px;
+    border: 1px solid #cbddd1;
+    border-radius: 8px;
+    background: white;
+    color: #173a31;
+  }
+  #customer-menu [data-language][aria-pressed="true"] {
+    background: #087e70;
+    color: white;
+  }
+  .wishlist-status {
+    bottom: calc(78px + env(safe-area-inset-bottom)) !important;
+  }
+  .listing-tools {
+    padding: 14px;
+    gap: 12px;
+  }
+  .listing-tools label {
+    flex-basis: calc(50% - 12px);
+  }
+  .listing-tools label:first-child {
+    flex-basis: 100%;
+  }
+  .seo-fields {
+    padding: 14px;
+  }
+}
+
+.catalogue-filters > summary {
+  cursor: pointer;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid #bdd5c7;
+  border-radius: 9px;
+  padding: 12px 17px;
+  min-height: 44px;
+  box-sizing: border-box;
+  background: white;
+  color: #155b4b;
+  font-weight: 650;
+}
+.catalogue-filters > summary::after {
+  content: "+";
+}
+.catalogue-filters[open] > summary::after {
+  content: "-";
+}
+.catalogue-summary {
+  color: #536f62;
+  font-size: 13px;
+  margin-block: 10px 16px;
+}
+.catalogue-filters {
+  margin-block: 14px 20px;
+}
+.catalogue-filters > .listing-tools {
+  margin-top: 10px;
+}
+
+#customer-menu nav > a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#customer-menu nav > a svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: #548475;
+}
+
+#customer-menu .mobile-category-dropdown {
+  border-bottom: 1px solid #dce9e4;
+  padding-block: 10px;
+}
+#customer-menu .mobile-category-dropdown > summary {
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  padding: 10px 0;
+  font-weight: 650;
+}
+#customer-menu .mobile-category-dropdown-panel {
+  padding-inline: 12px;
+}
+#customer-menu .mobile-category-dropdown-grid section {
+  margin-block: 12px;
+}
+#customer-menu .mobile-category-dropdown-grid section > a {
+  font-weight: 650;
+}
+#customer-menu .mobile-category-dropdown-panel a {
+  display: block;
+  padding: 10px 4px;
+  overflow-wrap: anywhere;
+}
+#customer-menu .mobile-category-dropdown-grid section > div {
+  padding-inline-start: 14px;
+}

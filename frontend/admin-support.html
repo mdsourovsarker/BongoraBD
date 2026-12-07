@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>User Support | Bongora</title>
+    <meta name="robots" content="noindex,nofollow" />
+    <style>
+      body {
+        font: 16px system-ui;
+        background: #f7f7f4;
+        color: #182536;
+        margin: 0;
+      }
+      header {
+        background: #10263d;
+        color: white;
+        padding: 22px;
+      }
+      main {
+        max-width: 1150px;
+        margin: 30px auto;
+        padding: 0 18px;
+      }
+      .panel {
+        background: white;
+        padding: 22px;
+        border: 1px solid #e0e4e8;
+        border-radius: 15px;
+        margin: 18px 0;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        padding: 11px;
+        border: 1px solid #cad2da;
+        border-radius: 9px;
+      }
+      button {
+        background: #153f60;
+        color: white;
+        cursor: pointer;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        padding: 12px;
+        text-align: left;
+        border-bottom: 1px solid #e6e8ea;
+      }
+      th {
+        background: #f2f5f7;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      .muted {
+        color: #617386;
+      }
+      a {
+        color: inherit;
+      }
+      #status {
+        min-height: 25px;
+      }
+      @media (max-width: 600px) {
+        th,
+        td {
+          padding: 8px;
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>BONGORA / Admin User Support</strong> &nbsp;
+      <a href="/admin.html">Back to dashboard</a>
+    </header>
+    <main>
+      <div class="panel">
+        <h1>User Management & Support</h1>
+        <p class="muted">Passwords and password hashes are never displayed.</p>
+        <form id="search">
+          <input
+            id="q"
+            placeholder="Name, email or User ID"
+            maxlength="80"
+            aria-label="Search users"
+          /><select id="role" aria-label="Filter role">
+            <option value="">All roles</option>
+            <option value="customer">Customer</option>
+            <option value="seller">Seller</option>
+            <option value="seller_pending">Pending seller</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button>Search</button>
+        </form>
+        <p id="status" role="status"></p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Registered</th>
+                <th>Orders</th>
+                <th>Active session</th>
+              </tr>
+            </thead>
+            <tbody id="users"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Recent Security & Admin Events</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Event</th>
+                <th>Actor</th>
+                <th>Target ID</th>
+              </tr>
+            </thead>
+            <tbody id="audit"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+    <script src="/admin-support.js" defer></script>
+  </body>
+</html>

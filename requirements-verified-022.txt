@@ -1,0 +1,6 @@
+# Tested local optional runtime pins, not a universal platform lock.
+Pillow==13.0.0
+reportlab==4.4.9
+cryptography==50.0.2
+redis==6.4.0
+gunicorn==26.2.0

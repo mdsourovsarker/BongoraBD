@@ -1,0 +1,3 @@
+-r requirements.txt
+# WSGI deployment candidate; Linux only. Development/Windows launcher is unchanged.
+gunicorn>=26.2.0,<27

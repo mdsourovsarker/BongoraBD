@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>কার্ট ও Checkout | Bongora</title>
+    <link rel="stylesheet" href="/market.css" />
+    <link rel="stylesheet" href="/cart.css" />
+  </head>
+  <body class="cart-page">
+    <header class="market-header">
+      <a class="brand" href="/">BONGORA<span>.</span></a>
+      <nav aria-label="মূল নেভিগেশন">
+        <a href="/products.html">পণ্যসমূহ</a
+        ><a href="/orders.html">আমার অর্ডার</a
+        ><a href="/profile.html">প্রোফাইল</a
+        ><a href="/signin.html">সাইন ইন ↗</a>
+      </nav>
+    </header>
+    <main class="market-main checkout-wrap">
+      <a class="back-link" href="/products.html">← Continue shopping</a>
+      <div class="cart-head">
+        <div>
+          <p class="eyebrow">THE BONGORA BAG</p>
+          <h1>Make those favourites yours<span>.</span></h1>
+          <p class="muted">
+            Review your bag, add an address and confirm the total.
+          </p>
+        </div>
+        <ol class="checkout-steps" aria-label="অর্ডারের ধাপ">
+          <li class="active"><span>01</span> কার্ট</li>
+          <li><span>02</span> Delivery</li>
+          <li><span>03</span> নিশ্চিত করুন</li>
+        </ol>
+      </div>
+      <div class="cart-feedback">
+        <p id="notice" role="status" aria-live="polite"></p>
+        <button id="retry" class="text-button" type="button">
+          ↻ Refresh cart
+        </button>
+      </div>
+      <div class="checkout-grid">
+        <div class="checkout-main">
+          <section class="checkout-panel" aria-labelledby="bag-title">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">YOUR SELECTION</p>
+                <h2 id="bag-title">Your shopping bag</h2>
+              </div>
+              <span class="panel-mark" aria-hidden="true">01</span>
+            </div>
+            <div id="items">
+              <p class="loading-state">Loading your cart…</p>
+            </div>
+            <p class="bag-hint">
+              Each size and colour is a separate selection. Check your choices
+              before ordering.
+            </p>
+          </section>
+          <section class="checkout-panel" aria-labelledby="delivery-title">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">THE NEXT STOP</p>
+                <h2 id="delivery-title">Where should we deliver?</h2>
+              </div>
+              <span class="panel-mark" aria-hidden="true">02</span>
+            </div>
+            <p class="section-note">
+              Enter a valid phone number and complete delivery address.
+            </p>
+            <form id="checkout" class="delivery-form">
+              <label
+                >Your name<input
+                  name="customer_name"
+                  required
+                  minlength="2"
+                  maxlength="100"
+                  autocomplete="name"
+                  placeholder="Full name" /></label
+              ><label
+                >Mobile number<input
+                  name="phone"
+                  type="tel"
+                  required
+                  inputmode="tel"
+                  pattern="\+?[0-9]{10,15}"
+                  placeholder="01XXXXXXXXX"
+                  autocomplete="tel" /></label
+              ><label class="field-wide"
+                >Delivery address<textarea
+                  name="delivery_address"
+                  required
+                  minlength="10"
+                  maxlength="400"
+                  rows="3"
+                  autocomplete="street-address"
+                  placeholder="House / flat, road, area and district"
+                ></textarea></label
+              ><label
+                >Delivery area<select name="delivery_zone" id="delivery_zone">
+                  <option value="dhaka">Inside Dhaka</option>
+                  <option value="outside">Outside Dhaka</option>
+                </select></label
+              ><label
+                >Payment method<select name="payment_method">
+                  <option value="cod">Cash on Delivery (COD)</option>
+                </select></label
+              >
+            </form>
+          </section>
+        </div>
+        <aside
+          class="checkout-panel order-summary"
+          aria-labelledby="summary-title"
+        >
+          <p class="eyebrow">ONE LAST LOOK</p>
+          <h2 id="summary-title">Order summary</h2>
+          <p class="summary-intro">Your favourites, at a glance.</p>
+          <div class="cart-total">
+            <span>Merchandise subtotal</span
+            ><strong id="subtotal">Checking…</strong>
+          </div>
+          <div class="cart-total">
+            <span>Delivery charge</span><strong id="shipping">Checking…</strong>
+          </div>
+          <form id="coupon-form" class="coupon-form">
+            <label for="coupon-code">Coupon code</label>
+            <div>
+              <input id="coupon-code" name="coupon_code" maxlength="40" autocomplete="off" />
+              <button type="submit">Apply</button>
+            </div>
+            <p id="coupon-status" role="status" aria-live="polite"></p>
+          </form>
+          <div class="cart-total" id="coupon-discount-row" hidden>
+            <span>Coupon discount</span><strong id="coupon-discount">৳0.00</strong>
+          </div>
+          <div class="grand-total">
+            <div>
+              <span>Total to pay</span><small>Including delivery</small>
+            </div>
+            <strong id="grand" aria-live="polite">Checking…</strong>
+          </div>
+          <div class="payment-note">
+            <span class="payment-icon" aria-hidden="true">৳</span>
+            <div>
+              <strong>Cash on Delivery</strong>
+              <p>Online payments are not currently accepted.</p>
+            </div>
+          </div>
+          <button id="place" type="submit" form="checkout" disabled>
+            Confirm order <span aria-hidden="true">↗</span>
+          </button>
+          <p class="confirm-note">
+            You can check your name, phone and address again before submitting.
+          </p>
+          <div class="prototype-note">
+            <strong>Development preview</strong>
+            <p>
+              Development COD checkout. Use test purchases until launch
+              approval. Shipping uses the configured marketplace rates.
+            </p>
+          </div>
+        </aside>
+      </div>
+      <footer class="checkout-footer">
+        <span>BONGORA</span>
+        <p>নিজের মানুষ, নিজের পছন্দ।</p>
+        <a href="/products.html">আরও কিছু খুঁজে দেখুন ↗</a>
+      </footer>
+    </main>
+    <script defer src="/cart.js"></script>
+  </body>
+</html>

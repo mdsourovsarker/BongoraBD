@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Notifications | Bongora</title>
+  </head>
+  <body>
+    <header></header>
+    <main class="page-shell">
+      <div class="page-heading">
+        <h1>Notifications & preferences</h1>
+        <a class="ui-secondary" href="/service-center.html">Support inbox</a>
+      </div>
+      <p id="notification-note" class="ui-note" role="status"></p>
+      <details class="ui-card">
+        <summary>How updates work</summary>
+        <p id="notification-scope" class="ui-note"></p>
+      </details>
+      <section class="ui-card">
+        <h2>Notification preferences</h2>
+        <form id="notification-preferences">
+          <label
+            ><input type="checkbox" name="product_alerts" /> In-site price and
+            stock alerts for watched products</label
+          ><label
+            ><input type="checkbox" name="marketing_opt_in" /> Marketing opt-in
+            (email provider Not Connected)</label
+          ><button class="ui-button">Save preferences</button>
+        </form>
+      </section>
+      <section class="ui-card">
+        <h2>Updates</h2>
+        <button class="ui-secondary" id="refresh-notifications">Refresh</button>
+        <div id="notification-list"></div>
+      </section>
+      <section class="ui-card">
+        <h2>Watched products</h2>
+        <p>
+          Open your wishlist to watch products. Alerts use the lowest active
+          variant price and current flash discounts; individual variants may
+          differ.
+        </p>
+        <a class="ui-secondary" href="/wishlist.html">Wishlist</a>
+        <div id="notification-watches"></div>
+      </section>
+    </main>
+    <script defer src="/notifications.js"></script>
+  </body>
+</html>

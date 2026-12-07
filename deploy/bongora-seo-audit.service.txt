@@ -1,0 +1,12 @@
+[Unit]
+Description=Bongora bounded local SEO audit/report
+[Service]
+Type=oneshot
+User=bongora
+Group=bongora
+WorkingDirectory=/srv/bongora
+EnvironmentFile=/etc/bongora-seo.env
+ExecStart=/srv/bongora/.venv/bin/python -B /srv/bongora/Run_SEO_Audit.py --actor-id ${BONGORA_SEO_ACTOR_ID} --apply --report-dir /srv/bongora/private-reports
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Support Inbox | Bongora</title>
+  </head>
+  <body>
+    <header></header>
+    <main class="page-shell">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">BONGORA / SUPPORT</p>
+          <h1 data-i18n="messages">Messages & Support</h1>
+          <p class="subtext" data-i18n="inboxIntro">
+            Your conversations, order questions and support requests in one
+            place.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="ui-button"
+          id="new-ticket"
+          data-i18n="newConversation"
+        >
+          New conversation
+        </button>
+      </div>
+      <nav class="services-nav">
+        <a id="dashboard-link" href="/orders.html" data-i18n="dashboard"
+          >Dashboard</a
+        ><a
+          href="/chat.html?new=seller"
+          id="seller-chat-link"
+          data-i18n="sellerChat"
+          >Message a seller</a
+        ><a href="/finance.html" id="finance-link" hidden data-i18n="finance"
+          >Financial Management</a
+        >
+      </nav>
+      <p
+        id="support-status"
+        role="status"
+        aria-live="polite"
+        class="ui-note"
+      ></p>
+      <div class="inbox-shell">
+        <aside class="inbox-sidebar">
+          <div class="inbox-sidebar-head">
+            <h2 data-i18n="inbox">Inbox</h2>
+            <input
+              type="search"
+              id="inbox-search"
+              class="ui-input"
+              placeholder="Search conversations"
+              aria-label="Search conversations"
+            />
+          </div>
+          <div class="conversation-list" id="conversation-list"></div>
+        </aside>
+        <section class="inbox-thread">
+          <div class="thread-heading">
+            <div>
+              <h2 id="thread-title" data-i18n="chooseConversation">
+                Choose a conversation
+              </h2>
+              <small id="thread-subtitle"></small>
+            </div>
+            <span id="thread-unread"></span>
+          </div>
+          <div class="ticket-actions" id="ticket-actions"></div>
+          <div
+            class="message-stream"
+            id="message-stream"
+            role="log"
+            aria-label="Messages"
+            aria-live="polite"
+          ></div>
+          <form class="thread-compose" id="reply-form" hidden>
+            <textarea
+              name="body"
+              maxlength="4000"
+              rows="1"
+              required
+              disabled
+              placeholder="Write a message…"
+              aria-label="Write a message"
+            ></textarea
+            ><button class="ui-button" type="submit" data-i18n="send" disabled>
+              Send
+            </button>
+          </form>
+        </section>
+      </div>
+      <p class="ui-note" data-i18n="inboxPrivacy">
+        Conversations are private. Messages refresh while this page is open.
+      </p>
+    </main>
+    <script defer src="/support-inbox.js"></script>
+  </body>
+</html>

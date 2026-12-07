@@ -1,0 +1,251 @@
+{
+  "about": {
+    "key": "about",
+    "en": [
+      "Bongora is a Bangladesh-focused multi-vendor marketplace bringing customers and independent sellers together. Our aim is to make it easy to discover products and manage orders in one place.",
+      "Explore available products, choose the variant that suits you, and manage your orders through your account. For help, visit the Support Center.",
+      "Website owner: Md Sourov Sarker.",
+      "Website developer: Md Sourov Sarker.",
+      "Contact: sourovsarker107@gmail.com | 01893151707.",
+      "Location: Gaibandha, Rangpur, Bangladesh."
+    ],
+    "bn": [
+      "Bongora বাংলাদেশভিত্তিক একটি মাল্টিভেন্ডর মার্কেটপ্লেস, যেখানে গ্রাহক ও স্বাধীন বিক্রেতারা এক জায়গায় যুক্ত হন। এক জায়গা থেকে পণ্য খুঁজে পাওয়া ও অর্ডার পরিচালনা সহজ করাই আমাদের লক্ষ্য।",
+      "পণ্য দেখুন, পছন্দের ভ্যারিয়েন্ট বেছে নিন এবং আপনার অ্যাকাউন্ট থেকে অর্ডার পরিচালনা করুন। সহায়তার জন্য Support Center-এ যোগাযোগ করুন।",
+      "ওয়েবসাইটের মালিক: Md Sourov Sarker।",
+      "ওয়েবসাইট ডেভেলপার: Md Sourov Sarker।",
+      "যোগাযোগ: sourovsarker107@gmail.com | 01893151707।",
+      "অবস্থান: Gaibandha, Rangpur, Bangladesh।"
+    ],
+    "hi": [
+      "Bongora बांग्लादेश-केंद्रित एक मल्टी-वेंडर मार्केटप्लेस है, जो ग्राहकों और स्वतंत्र विक्रेताओं को एक जगह जोड़ता है। हमारा उद्देश्य उत्पाद ढूँढना और ऑर्डर प्रबंधित करना आसान बनाना है।",
+      "उपलब्ध उत्पाद देखें, पसंदीदा विकल्प चुनें और अपने खाते से ऑर्डर प्रबंधित करें। सहायता के लिए Support Center से संपर्क करें।",
+      "वेबसाइट के मालिक: Md Sourov Sarker।",
+      "वेबसाइट डेवलपर: Md Sourov Sarker।",
+      "संपर्क: sourovsarker107@gmail.com | 01893151707।",
+      "स्थान: Gaibandha, Rangpur, Bangladesh।"
+    ],
+    "ar": [
+      "بونغورا سوق إلكتروني متعدد البائعين يركز على بنغلاديش، ويجمع العملاء والبائعين المستقلين في مكان واحد. نهدف إلى تسهيل اكتشاف المنتجات وإدارة الطلبات.",
+      "تصفح المنتجات المتاحة، واختر الخيار المناسب، وأدر طلباتك من حسابك. للمساعدة، تواصل مع مركز الدعم.",
+      "مالك الموقع: Md Sourov Sarker.",
+      "مطور الموقع: Md Sourov Sarker.",
+      "للتواصل: sourovsarker107@gmail.com | 01893151707.",
+      "الموقع: Gaibandha, Rangpur, Bangladesh."
+    ]
+  },
+  "buy": {
+    "key": "howToBuy",
+    "en": [
+      "1. Browse categories or search. Open a product and select the size, colour or model before adding it to your cart.",
+      "2. Sign in with a customer account. Review quantities, delivery area, shipping and the server-validated total.",
+      "3. Enter your name, phone and delivery address. Confirm the details and place a Cash on Delivery order.",
+      "4. Track the order in My Orders. Unshipped items can be cancelled when their status permits."
+    ],
+    "bn": [
+      "১. ক্যাটাগরি বা সার্চ থেকে পণ্য খুলুন। কার্টে যোগ করার আগে সাইজ, রং বা মডেল বেছে নিন।",
+      "২. Customer account-এ সাইন ইন করুন। পরিমাণ, ডেলিভারি এলাকা, শিপিং ও মোট মূল্য দেখুন।",
+      "৩. নাম, ফোন ও ঠিকানা দিয়ে তথ্য নিশ্চিত করে Cash on Delivery অর্ডার করুন।",
+      "৪. My Orders-এ অর্ডার ট্র্যাক করুন। অনুমোদিত অবস্থায় পাঠানোর আগের পণ্য বাতিল করা যায়।"
+    ],
+    "hi": [
+      "1. श्रेणी या खोज से उत्पाद खोलें और आकार, रंग या मॉडल चुनें।",
+      "2. ग्राहक खाते से साइन इन करें और मात्रा, डिलीवरी क्षेत्र तथा कुल राशि जाँचें।",
+      "3. नाम, फ़ोन और पता देकर कैश ऑन डिलीवरी ऑर्डर की पुष्टि करें।",
+      "4. मेरे ऑर्डर में स्थिति देखें। अनुमति होने पर भेजे जाने से पहले आइटम रद्द करें।"
+    ],
+    "ar": [
+      "١. تصفح الفئات أو ابحث ثم اختر المقاس أو اللون أو الموديل.",
+      "٢. سجل الدخول بحساب عميل وراجع الكمية ومنطقة التوصيل والمجموع.",
+      "٣. أدخل الاسم والهاتف والعنوان وأكد طلب الدفع عند الاستلام.",
+      "٤. تتبع طلبك من طلباتي وألغ العناصر قبل شحنها عندما تسمح حالتها."
+    ]
+  },
+  "faq": {
+    "key": "faq",
+    "en": [
+      {
+        "question": "How do I place an order?",
+        "answer": "Choose an approved product and any available option, add it to your cart, enter your delivery details and confirm the server-quoted total."
+      },
+      {
+        "question": "Which payment methods are available?",
+        "answer": "Cash on Delivery is the only enabled payment method in this development release. Online payments are not connected."
+      },
+      {
+        "question": "How do I track or cancel an order?",
+        "answer": "Check item status in My Orders. You can cancel an item only while its current status allows cancellation; shipped or delivered items cannot be cancelled there."
+      },
+      {
+        "question": "How do I request a refund?",
+        "answer": "Open a refund or dispute request from a delivered item in My Orders. Each request is reviewed and approval is not guaranteed. See Returns & Refunds for the current process."
+      }
+    ],
+    "bn": [
+      {
+        "question": "কীভাবে অর্ডার করব?",
+        "answer": "অনুমোদিত পণ্য ও উপলভ্য বিকল্প বেছে কার্টে যোগ করুন, ডেলিভারির তথ্য দিন এবং সার্ভারে হিসাব করা মোট মূল্য দেখে নিশ্চিত করুন।"
+      },
+      {
+        "question": "কোন পেমেন্ট পদ্ধতি চালু আছে?",
+        "answer": "এই উন্নয়ন সংস্করণে শুধু Cash on Delivery চালু আছে। অনলাইন পেমেন্ট সংযুক্ত নয়।"
+      },
+      {
+        "question": "অর্ডার কীভাবে দেখব বা বাতিল করব?",
+        "answer": "My Orders-এ প্রতিটি পণ্যের অবস্থা দেখুন। বর্তমান অবস্থা অনুমতি দিলেই পণ্য বাতিল করা যায়; পাঠানো বা ডেলিভারি হওয়া পণ্য সেখানে বাতিল করা যায় না।"
+      },
+      {
+        "question": "রিফান্ডের অনুরোধ কীভাবে করব?",
+        "answer": "ডেলিভারি হওয়া পণ্যের জন্য My Orders থেকে refund বা dispute request খুলুন। প্রতিটি অনুরোধ পর্যালোচনা করা হয়, অনুমোদনের নিশ্চয়তা নেই। বর্তমান প্রক্রিয়ার জন্য Returns & Refunds দেখুন।"
+      }
+    ],
+    "hi": [
+      {
+        "question": "ऑर्डर कैसे करें?",
+        "answer": "स्वीकृत उत्पाद और उपलब्ध विकल्प चुनें, उसे कार्ट में जोड़ें, डिलीवरी विवरण दें और सर्वर द्वारा बताए गए कुल की पुष्टि करें।"
+      },
+      {
+        "question": "कौन-से भुगतान तरीके उपलब्ध हैं?",
+        "answer": "इस विकास रिलीज़ में केवल कैश ऑन डिलीवरी चालू है। ऑनलाइन भुगतान जुड़ा नहीं है।"
+      },
+      {
+        "question": "ऑर्डर कैसे देखें या रद्द करें?",
+        "answer": "मेरे ऑर्डर में प्रत्येक आइटम की स्थिति देखें। रद्दीकरण केवल मौजूदा स्थिति की अनुमति तक उपलब्ध है; भेजे या डिलीवर आइटम वहाँ रद्द नहीं किए जा सकते।"
+      },
+      {
+        "question": "रिफंड का अनुरोध कैसे करें?",
+        "answer": "डिलीवर आइटम से मेरे ऑर्डर में रिफंड या विवाद अनुरोध खोलें। हर अनुरोध की समीक्षा होती है और स्वीकृति की गारंटी नहीं है। प्रक्रिया के लिए रिटर्न और रिफंड देखें।"
+      }
+    ],
+    "ar": [
+      {
+        "question": "كيف أقدّم طلباً؟",
+        "answer": "اختر منتجاً معتمداً وخياراً متاحاً، أضفه إلى السلة، وأدخل بيانات التوصيل ثم راجع الإجمالي الذي يحسبه الخادم وأكده."
+      },
+      {
+        "question": "ما طرق الدفع المتاحة؟",
+        "answer": "الدفع عند الاستلام هو الطريقة الوحيدة المفعّلة في إصدار التطوير هذا. الدفع الإلكتروني غير متصل."
+      },
+      {
+        "question": "كيف أتابع الطلب أو ألغيه؟",
+        "answer": "راجع حالة كل عنصر في طلباتي. يمكن الإلغاء فقط عندما تسمح الحالة الحالية بذلك؛ لا يمكن إلغاء العناصر المشحونة أو المستلمة من هناك."
+      },
+      {
+        "question": "كيف أطلب استرداداً؟",
+        "answer": "افتح طلب استرداد أو نزاع من عنصر مستلم في طلباتي. تتم مراجعة كل طلب ولا يوجد ضمان للموافقة. راجع صفحة الإرجاع والاسترداد للتفاصيل."
+      }
+    ]
+  },
+  "shipping": {
+    "key": "shippingPolicy",
+    "en": [
+      "Select the delivery zone that matches your address: inside Dhaka or outside Dhaka. The server validates the selected zone at checkout.",
+      "The configured delivery fee for that zone is shown in the order quote before you confirm. Review the current fee and total there; rates can change when the store configuration changes.",
+      "Provide a complete address and reachable phone number. Only the order details needed for fulfilment are shared with the relevant seller.",
+      "This development release does not guarantee a delivery timeframe. Order status appears in My Orders; seller-entered tracking details may be shown after dispatch. Live courier booking and carrier tracking are not connected.",
+      "Cash on Delivery is the only enabled payment method. Refund requests and shipping-fee treatment are described in Returns & Refunds; shipping is not automatically refunded."
+    ],
+    "bn": [
+      "ঠিকানার সঙ্গে মিলিয়ে Inside Dhaka বা Outside Dhaka ডেলিভারি এলাকা নির্বাচন করুন। Checkout-এ সার্ভার নির্বাচিত এলাকা যাচাই করে।",
+      "এলাকার জন্য কনফিগার করা ডেলিভারি চার্জ অর্ডার নিশ্চিত করার আগে দেখানো হয়। বর্তমান চার্জ ও মোট মূল্য দেখে নিন; স্টোরের কনফিগারেশন বদলালে হারও বদলাতে পারে।",
+      "সম্পূর্ণ ঠিকানা ও সচল ফোন নম্বর দিন। অর্ডার সম্পন্ন করার প্রয়োজনীয় তথ্য সংশ্লিষ্ট বিক্রেতার সঙ্গে শেয়ার হয়।",
+      "এই উন্নয়ন সংস্করণে নির্দিষ্ট ডেলিভারি সময়ের নিশ্চয়তা নেই। My Orders-এ অর্ডারের অবস্থা দেখুন; পাঠানোর পর বিক্রেতা tracking details দিলে তা দেখা যেতে পারে। লাইভ courier booking বা carrier tracking সংযুক্ত নয়।",
+      "শুধু Cash on Delivery চালু আছে। Refund ও shipping charge-এর নিয়ম Returns & Refunds-এ আছে; shipping charge স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হয় না।"
+    ],
+    "hi": [
+      "पते के अनुसार Inside Dhaka या Outside Dhaka डिलीवरी क्षेत्र चुनें। चेकआउट पर सर्वर चुने गए क्षेत्र की जाँच करता है।",
+      "उस क्षेत्र का कॉन्फ़िगर किया गया डिलीवरी शुल्क पुष्टि से पहले ऑर्डर कोट में दिखता है। मौजूदा शुल्क और कुल राशि जाँचें; स्टोर सेटिंग बदलने पर दर बदल सकती है।",
+      "पूरा पता और चालू फ़ोन नंबर दें। ऑर्डर पूरा करने के लिए आवश्यक विवरण संबंधित विक्रेता के साथ साझा होते हैं।",
+      "यह विकास रिलीज़ डिलीवरी समय की गारंटी नहीं देती। मेरे ऑर्डर में स्थिति देखें; भेजने के बाद विक्रेता द्वारा दर्ज ट्रैकिंग विवरण दिख सकते हैं। लाइव कूरियर बुकिंग और वाहक ट्रैकिंग जुड़ी नहीं हैं।",
+      "केवल कैश ऑन डिलीवरी उपलब्ध है। रिफंड और शिपिंग शुल्क की जानकारी रिटर्न और रिफंड में है; शिपिंग शुल्क अपने आप वापस नहीं होता।"
+    ],
+    "ar": [
+      "اختر منطقة التوصيل المطابقة لعنوانك: داخل دكا أو خارج دكا. يتحقق الخادم من المنطقة عند إتمام الطلب.",
+      "تظهر رسوم المنطقة المضبوطة في ملخص الطلب قبل التأكيد. راجع الرسوم والإجمالي الحاليين؛ قد تتغير الرسوم عند تغيير إعدادات المتجر.",
+      "أدخل عنواناً كاملاً ورقم هاتف يمكن الوصول إليه. تُشارك مع البائع المعني بيانات الطلب اللازمة للتنفيذ فقط.",
+      "لا يضمن إصدار التطوير هذا مدة توصيل محددة. تظهر حالة الطلب في طلباتي وقد تظهر بيانات تتبع يضيفها البائع بعد الإرسال. حجز شركة الشحن والتتبع المباشر غير متصلين.",
+      "الدفع عند الاستلام هو الطريقة الوحيدة المفعّلة. توضح صفحة الإرجاع والاسترداد معالجة طلبات الاسترداد ورسوم الشحن؛ لا تُرد رسوم الشحن تلقائياً."
+    ]
+  },
+  "returns": {
+    "key": "returns",
+    "en": [
+      "For a delivered item, open My Orders and create an order-linked refund or dispute request. Explain the issue and keep the item available for inspection.",
+      "Support reviews each case. A refund request is not a guarantee of approval. This workflow records the merchandise refund; order shipping is not automatically refunded.",
+      "An approved refund is recorded in the ledger. Actual money is returned separately and a payment reference is recorded when completed. Returned stock is adjusted only after inspection.",
+      "Return eligibility, deadlines and consumer-policy terms require the business owner’s approval before public launch."
+    ],
+    "bn": [
+      "ডেলিভারি হওয়া পণ্যের জন্য My Orders থেকে অর্ডার-সংযুক্ত refund বা dispute request খুলুন। সমস্যা লিখুন এবং পরিদর্শনের জন্য পণ্য রাখুন।",
+      "সাপোর্ট প্রতিটি আবেদন পর্যালোচনা করে। আবেদন মানেই অনুমোদন নয়। এই প্রক্রিয়ায় পণ্যমূল্যের refund নথিবদ্ধ হয়; shipping স্বয়ংক্রিয়ভাবে ফেরত যায় না।",
+      "অনুমোদিত refund ledger-এ থাকে। প্রকৃত টাকা আলাদাভাবে ফেরত দিয়ে reference সংরক্ষণ করা হয়। পরিদর্শনের পর ফেরত stock সমন্বয় হয়।",
+      "সর্বসাধারণের জন্য চালুর আগে যোগ্যতা, সময়সীমা ও নীতিমালা ব্যবসার মালিককে অনুমোদন করতে হবে।"
+    ],
+    "hi": [
+      "डिलीवर हुए आइटम के लिए मेरे ऑर्डर से रिफंड या विवाद अनुरोध खोलें और समस्या बताएँ।",
+      "सहायता हर मामले की समीक्षा करती है; अनुरोध स्वीकृति की गारंटी नहीं है। शिपिंग अपने आप वापस नहीं होती।",
+      "स्वीकृत रिफंड का रिकॉर्ड बनता है; वास्तविक भुगतान अलग से होता है और संदर्भ दर्ज किया जाता है। लौटे स्टॉक की जाँच आवश्यक है।",
+      "सार्वजनिक लॉन्च से पहले समयसीमा और पात्रता संबंधी नीति मालिक को स्वीकृत करनी होगी।"
+    ],
+    "ar": [
+      "للعنصر المستلم افتح طلب استرداد أو نزاع مرتبطاً بطلبك واشرح المشكلة.",
+      "يراجع الدعم كل حالة والطلب لا يضمن الموافقة ولا تُرد رسوم الشحن تلقائياً.",
+      "يُسجل الاسترداد المعتمد ويُعاد المال بشكل منفصل مع مرجع للدفع وتُفحص المرتجعات قبل تعديل المخزون.",
+      "يجب اعتماد شروط الأهلية والمواعيد من مالك النشاط قبل الإطلاق العام."
+    ]
+  },
+  "privacy": {
+    "key": "privacy",
+    "en": [
+      "Account information, delivery addresses, orders and private support conversations are used to operate your marketplace account and fulfil purchases.",
+      "Your phone, email and delivery details are not displayed as a public customer profile. Sellers receive the information needed for their own order fulfilment; authorized support and administrators can access relevant cases.",
+      "Account access uses a session cookie. The language choice and shopping cart are remembered locally in your browser. Optional recommendations use the existing opt-in controls.",
+      "No live advertising or newsletter delivery provider is enabled in this release. Contact support about your data. Final retention periods and legal privacy terms require owner review."
+    ],
+    "bn": [
+      "অ্যাকাউন্টের তথ্য, ঠিকানা, অর্ডার ও ব্যক্তিগত support কথোপকথন অ্যাকাউন্ট চালানো ও কেনাকাটা সম্পন্ন করতে ব্যবহৃত হয়।",
+      "ফোন, ইমেইল ও ঠিকানা public customer profile-এ দেখানো হয় না। বিক্রেতা নিজের অর্ডারের প্রয়োজনীয় তথ্য পায়; অনুমোদিত সাপোর্ট ও অ্যাডমিন প্রাসঙ্গিক তথ্য দেখতে পারে।",
+      "Session cookie দিয়ে login থাকে। ভাষা ও cart browser-এ মনে রাখা হয়। ঐচ্ছিক recommendation-এর জন্য opt-in control আছে।",
+      "এই release-এ live বিজ্ঞাপন বা newsletter provider চালু নেই। তথ্য নিয়ে সাপোর্টে যোগাযোগ করুন। চূড়ান্ত retention ও legal terms মালিকের পর্যালোচনা প্রয়োজন।"
+    ],
+    "hi": [
+      "खाता, पता, ऑर्डर और निजी सहायता की जानकारी खाता चलाने और खरीदारी पूरी करने के लिए उपयोग होती है।",
+      "फ़ोन, ईमेल और पता सार्वजनिक प्रोफ़ाइल में नहीं दिखते। विक्रेता केवल अपने ऑर्डर की आवश्यक जानकारी पाता है।",
+      "लॉगिन के लिए सत्र कुकी और भाषा तथा कार्ट के लिए स्थानीय ब्राउज़र संग्रह उपयोग होता है।",
+      "इस रिलीज़ में लाइव विज्ञापन या न्यूज़लेटर सेवा चालू नहीं है। डेटा संबंधी प्रश्न सहायता को भेजें; अंतिम नीति की समीक्षा बाकी है।"
+    ],
+    "ar": [
+      "تُستخدم معلومات الحساب والعنوان والطلبات والمحادثات الخاصة لتشغيل الحساب وتنفيذ المشتريات.",
+      "لا يظهر الهاتف والبريد والعنوان في ملف عام ويحصل البائع على المعلومات اللازمة لطلباته فقط.",
+      "تُستخدم ملفات الجلسة للدخول ويُحفظ اختيار اللغة والسلة محلياً في المتصفح.",
+      "لا توجد خدمة إعلانات أو نشرات حية في هذا الإصدار. تواصل مع الدعم بشأن بياناتك وتحتاج السياسة النهائية إلى مراجعة المالك."
+    ]
+  },
+  "terms": {
+    "key": "terms",
+    "en": [
+      "Policy review notice: Bongora is currently a development release. Final commercial terms must be approved by the business owner before accepting public orders.",
+      "Prices, availability and shipping are checked on the server at checkout. Cash on Delivery is the only currently enabled payment method.",
+      "Seller activation and product publication require administrative approval. Support and order records remain subject to account ownership and access controls.",
+      "Do not submit misleading product information or use another person’s private data. Contact support about order or seller disputes."
+    ],
+    "bn": [
+      "নীতিমালা পর্যালোচনা: Bongora বর্তমানে development release। public order নেওয়ার আগে মালিকের অনুমোদিত বাণিজ্যিক শর্ত প্রয়োজন।",
+      "Checkout-এ মূল্য, stock ও shipping server যাচাই করে। বর্তমানে শুধু Cash on Delivery চালু আছে।",
+      "Seller activation ও product publication-এ admin approval লাগে। সাপোর্ট ও অর্ডারের তথ্য account ownership ও permission দ্বারা সুরক্ষিত।",
+      "ভুল পণ্যের তথ্য বা অন্যের ব্যক্তিগত তথ্য ব্যবহার করবেন না। অর্ডার বা বিক্রেতা নিয়ে অভিযোগে সাপোর্টে যোগাযোগ করুন।"
+    ],
+    "hi": [
+      "नीति समीक्षा सूचना: यह विकास रिलीज़ है। सार्वजनिक ऑर्डर से पहले मालिक को अंतिम व्यावसायिक शर्तें स्वीकृत करनी होंगी।",
+      "चेकआउट पर कीमत, स्टॉक और शिपिंग सर्वर जाँचता है। अभी केवल कैश ऑन डिलीवरी उपलब्ध है।",
+      "विक्रेता सक्रियण और उत्पाद प्रकाशन के लिए प्रशासनिक स्वीकृति आवश्यक है।",
+      "भ्रामक जानकारी या दूसरों के निजी डेटा का उपयोग न करें। विवाद के लिए सहायता से संपर्क करें।"
+    ],
+    "ar": [
+      "تنبيه مراجعة السياسات: هذا إصدار تطوير ويجب اعتماد الشروط التجارية قبل قبول الطلبات العامة.",
+      "يتحقق الخادم من السعر والمخزون والشحن عند الدفع ويتاح الدفع عند الاستلام فقط.",
+      "يتطلب تفعيل البائع ونشر المنتجات موافقة الإدارة.",
+      "لا تقدم معلومات مضللة أو تستخدم بيانات الآخرين وتواصل مع الدعم لحل النزاعات."
+    ]
+  }
+}

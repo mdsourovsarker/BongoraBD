@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#087e70" />
+    <title>Become a Seller | Bongora</title>
+    <link rel="stylesheet" href="auth.css" />
+  </head>
+  <body>
+    <header>
+      <nav class="nav">
+        <a href="index.html" class="logo">Bongora</a>
+        <div class="navlinks">
+          <a href="index.html">← Home</a
+          ><a href="seller-signin.html">Seller Sign In</a>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <span class="tag">FOR ENTREPRENEURS</span>
+        <h1>Your next chapter in business.</h1>
+        <p>Build your store and reach customers across Bangladesh.</p>
+        <div class="steps">
+          <div class="step"><b>01</b><span>Submit your application</span></div>
+          <div class="step">
+            <b>02</b><span>Marketplace verification and approval</span>
+          </div>
+          <div class="step">
+            <b>03</b><span>List products and start selling</span>
+          </div>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Apply to become a seller</h2>
+        <p class="sub">
+          Your application will be reviewed before your store is activated.
+        </p>
+        <div class="note">
+          ⚠️ এটি শুধু আপনার কম্পিউটারে চালানোর Local Development Version।
+          পরীক্ষার তথ্য ব্যবহার করুন; বাস্তব গ্রাহকের তথ্য বা পরিচয়পত্র জমা
+          দেবেন না।
+        </div>
+        <p class="switch">
+          No customer account is required. Already a seller?
+          <a href="seller-signin.html">Seller Sign In</a>
+        </p>
+        <form data-demo="seller-register">
+          <div class="field">
+            <label for="fullname">Your full name</label
+            ><input
+              id="fullname"
+              name="fullname"
+              type="text"
+              autocomplete="name"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="shop">Store name</label
+            ><input id="shop" name="shop" type="text" minlength="2" required />
+          </div>
+          <div class="field">
+            <label for="email">Email</label
+            ><input
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="password">Seller Password</label
+            ><input
+              id="password"
+              name="password"
+              type="password"
+              minlength="8"
+              maxlength="128"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="confirm">Confirm Password</label
+            ><input
+              id="confirm"
+              name="confirm"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="phone">Contact phone</label
+            ><input
+              id="phone"
+              name="phone"
+              type="tel"
+              autocomplete="tel"
+              pattern="[0-9+ -]{10,18}"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="category">Product category</label
+            ><select id="category" name="category" required>
+              <option value="">Choose a category</option>
+              <option>Fashion</option>
+              <option>Handmade</option>
+              <option>Electronics</option>
+              <option>Home & Living</option>
+              <option>Beauty</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="about">About your store</label
+            ><textarea
+              id="about"
+              name="about"
+              minlength="10"
+              maxlength="500"
+              required
+            ></textarea>
+          </div>
+          <label class="check"
+            ><input type="checkbox" required /><span
+              >I understand my seller account requires marketplace
+              approval.</span
+            ></label
+          ><button class="primary">Apply to Become a Seller →</button>
+          <div class="message" role="status"></div>
+        </form>
+      </section>
+    </main>
+    <footer>
+      Bongora · Local Development v0.7.2 · বাস্তব তথ্য ব্যবহার করবেন না
+    </footer>
+    <script src="auth.js?v=072" defer></script>
+  </body>
+</html>

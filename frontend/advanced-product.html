@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Product Studio | Bongora</title>
+    <link rel="stylesheet" href="/advanced-product.css" />
+  </head>
+  <body>
+    <header class="studio-header">
+      <a class="logo" href="/seller.html"
+        >◈ BONGORA <span>SELLER STUDIO</span></a
+      >
+      <nav>
+        <a href="/seller.html">← Seller Dashboard</a
+        ><a href="/products.html">Marketplace ↗</a>
+      </nav>
+    </header>
+    <main class="shell">
+      <div class="intro">
+        <div>
+          <p class="eyebrow">SELLER / PRODUCT STUDIO</p>
+          <h1 id="heading">Create your product</h1>
+          <p class="sub">
+            Create a clear listing with product details, photos and variants in
+            one workspace.
+          </p>
+          <p class="sub" id="product-code"></p>
+        </div>
+        <span id="status" role="status" aria-live="polite">Loading…</span>
+      </div>
+      <div class="steps" role="tablist" aria-label="Product setup">
+        <button data-step="0" class="selected" type="button">
+          01 · Product details</button
+        ><button data-step="1" type="button">02 · Image gallery</button
+        ><button data-step="2" type="button">03 · Variants & stock</button
+        ><button data-step="3" type="button">04 · Preview</button>
+      </div>
+      <div class="studio-layout">
+        <div class="studio-editor">
+          <section class="panel" id="step0">
+            <h2>Product information</h2>
+            <p class="sub">
+              Add a helpful name, choose the category and describe your product.
+            </p>
+            <form id="baseForm" class="form-grid">
+              <label
+                >Product name<input
+                  name="name"
+                  required
+                  minlength="3"
+                  maxlength="120"
+                  placeholder="e.g. Premium Cotton Shirt" /></label
+              ><label
+                >Main Category<select id="mainCategory" required>
+                  <option value="">Loading categories…</option>
+                </select></label
+              ><label
+                >Subcategory<select id="subCategory">
+                  <option value="">Choose a main category first</option>
+                </select></label
+              ><input
+                name="category"
+                id="categoryValue"
+                type="hidden"
+                required
+              />
+              <div class="wide category-request">
+                <button
+                  type="button"
+                  class="secondary"
+                  id="toggleCategoryRequest"
+                >
+                  ＋ Request a new subcategory
+                </button>
+                <div id="categoryRequest" hidden>
+                  <label
+                    >Proposed subcategory<input
+                      id="newSubcategory"
+                      maxlength="70"
+                      placeholder="e.g. Oversized T-Shirts" /></label
+                  ><button
+                    type="button"
+                    class="secondary"
+                    id="submitCategoryRequest"
+                  >
+                    Send for admin approval
+                  </button>
+                  <p class="hint">
+                    Admin approval is required before the new subcategory
+                    becomes selectable.
+                  </p>
+                  <div id="sellerRequestList" aria-live="polite"></div>
+                </div>
+              </div>
+              <label
+                >Base price (৳)<input
+                  name="price"
+                  type="number"
+                  required
+                  min="0.01"
+                  max="100000000"
+                  step="0.01" /></label
+              ><label
+                >Base stock<input
+                  name="stock"
+                  type="number"
+                  required
+                  min="0"
+                  max="1000000"
+                  value="0" /></label
+              ><label class="wide"
+                >Short description (up to 200 characters)<textarea
+                  name="short_description"
+                  required
+                  minlength="10"
+                  maxlength="200"
+                  rows="2"
+                  placeholder="A concise customer-facing product summary"
+                ></textarea></label
+              ><label class="wide"
+                >Full description<textarea
+                  name="description"
+                  required
+                  minlength="10"
+                  maxlength="1000"
+                  rows="6"
+                  placeholder="Materials, features, delivery information…"
+                ></textarea>
+              </label>
+              <div class="wide buttons">
+                <button class="primary" type="submit">
+                  Save details & continue →
+                </button>
+              </div>
+            </form>
+          </section>
+          <section class="panel" id="step1" hidden>
+            <h2>Product gallery <small>Up to 8 photos</small></h2>
+            <p class="sub">
+              Use PNG, JPEG or WebP up to 1 MB. Choose the main product image.
+            </p>
+            <label class="upload"
+              >＋ Add product photos<input
+                id="photos"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                multiple
+                hidden
+            /></label>
+            <div id="gallery" class="gallery"></div>
+            <div class="buttons">
+              <button type="button" class="secondary" data-next="0">
+                ← Back</button
+              ><button type="button" class="primary" data-next="2">
+                Continue to variants →
+              </button>
+            </div>
+          </section>
+          <section class="panel" id="step2" hidden>
+            <h2>Variants & inventory</h2>
+            <p class="sub">
+              Set a SKU, price and stock for each size, colour or model.
+              Products without variants use the base price and stock.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>SKU</th>
+                    <th>Size</th>
+                    <th>Color</th>
+                    <th>Model</th>
+                    <th>Price ৳</th>
+                    <th>Stock</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="variantRows"></tbody>
+              </table>
+            </div>
+            <div class="buttons">
+              <button class="secondary" id="addVariant" type="button">
+                ＋ Add variant</button
+              ><button class="primary" id="saveVariants" type="button">
+                Save variants</button
+              ><button class="secondary" id="clearVariants" type="button">
+                Remove all variants
+              </button>
+            </div>
+            <p id="variantSaveStatus" class="hint" role="status">
+              Unsaved variant changes will not be published until you save them.
+            </p>
+            <p class="hint">
+              Stock for products with variants is calculated from their
+              available variant stocks.
+            </p>
+            <div class="buttons">
+              <button class="secondary" data-next="1" type="button">
+                ← Gallery</button
+              ><button class="primary" data-next="3" type="button">
+                Preview →</button
+              ><button class="primary" type="button" id="saveAndFinish">
+                Save variants & finish ✓
+              </button>
+            </div>
+          </section>
+          <section class="panel" id="step3" hidden>
+            <h2>Product preview</h2>
+            <p class="sub">
+              Preview the customer view. New or changed products need
+              marketplace approval before publication.
+            </p>
+            <div id="preview"></div>
+            <div class="buttons">
+              <button class="secondary" data-next="2" type="button">
+                ← Edit variants</button
+              ><button id="finishProduct" class="primary" type="button">
+                Finish · Go to seller dashboard ✓</button
+              ><a id="publicLink" class="secondary" href="/seller.html"
+                >Seller dashboard ↗</a
+              >
+            </div>
+          </section>
+        </div>
+        <aside class="live-sidebar">
+          <div class="live-panel">
+            <div class="live-head">
+              <strong>◉ Live Customer Preview</strong
+              ><span>Updates instantly</span>
+            </div>
+            <div class="preview-toggle">
+              <button type="button" data-preview-mode="card" class="selected">
+                Product Card</button
+              ><button type="button" data-preview-mode="details">
+                Full Details
+              </button>
+            </div>
+            <div id="livePreview" aria-live="polite"></div>
+            <div class="quality-row">
+              <strong>Listing Quality</strong><span id="qualityValue">0%</span>
+            </div>
+            <div class="quality-track"><div id="qualityBar"></div></div>
+            <p id="qualityTips" class="hint"></p>
+            <div class="seo-preview">
+              <strong>Draft listing preview</strong>
+              <p id="seoTitle"></p>
+              <small id="seoDescription"></small>
+            </div>
+            <p id="draftStatus" class="hint">Draft not saved yet</p>
+            <button type="button" id="clearDraft" class="secondary">
+              Clear local draft
+            </button>
+          </div>
+        </aside>
+      </div>
+      <p class="footnote">
+        Bongora Seller Studio · Product changes may require approval.
+      </p>
+    </main>
+    <script defer src="/advanced-product.js"></script>
+  </body>
+</html>

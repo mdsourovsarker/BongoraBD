@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Private documents | Bongora</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <a href="/business.html">← Business profile</a>
+      <h1>Private documents</h1>
+      <p>
+        Documents are private. Only authorized participants can download them.
+        Use a static PNG, JPEG or WebP image under 1 MB. PDF, office and
+        executable files are not accepted. Malware scanner:
+        <strong>Not Connected</strong>; images are decoded and re-encoded.
+      </p>
+      <p id="document-status" role="status"></p>
+      <section id="case-controls" hidden>
+        <h2>Seller verification cases</h2>
+        <button type="button" id="case-new">Open a verification case</button>
+        <div id="case-list"></div>
+        <button id="case-previous" type="button">Previous</button
+        ><button id="case-next" type="button">Next</button>
+      </section>
+      <section id="attachment-controls" hidden>
+        <h2>Private image attachments</h2>
+        <form id="private-upload">
+          <label
+            >Document image<input
+              name="image"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              required /></label
+          ><button>Attach image privately</button>
+        </form>
+        <div id="private-list"></div>
+      </section>
+    </main>
+    <script defer src="/private-documents.js"></script>
+  </body>
+</html>

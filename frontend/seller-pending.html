@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Seller Application Status | Bongora</title>
+  </head>
+  <body>
+    <header></header>
+    <main class="page-shell" style="max-width: 900px">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">BONGORA / SELLER APPLICATION</p>
+          <h1>Your store application</h1>
+        </div>
+        <button class="ui-secondary" id="refresh-status" type="button">
+          Refresh status
+        </button>
+      </div>
+      <section class="ui-card">
+        <div id="status" role="status" aria-live="polite">
+          Checking your application…
+        </div>
+        <div
+          class="order-status-line"
+          id="application-steps"
+          aria-label="Application progress"
+        ></div>
+        <h2>What happens next?</h2>
+        <p class="ui-note">
+          The marketplace team reviews seller applications before activating
+          stores. Your Seller Dashboard becomes available after approval.
+          Refresh this page after a decision to see the latest status.
+        </p>
+        <div class="inline-actions">
+          <a class="ui-button" href="/">Explore the marketplace</a
+          ><button class="ui-secondary" id="signout" type="button">
+            Sign out
+          </button>
+        </div>
+      </section>
+    </main>
+    <script defer src="/seller-pending.js"></script>
+  </body>
+</html>

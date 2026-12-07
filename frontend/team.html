@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Team & employees | Bongora</title>
+    <link rel="stylesheet" href="/team.css" />
+  </head>
+  <body>
+    <header class="team-header">
+      <a class="b-logo" href="/">bongora.</a>
+      <nav>
+        <a href="/admin.html" data-owner-only hidden>Admin dashboard</a
+        ><a href="/workspace.html" data-workspace hidden>SEO & Marketing</a
+        ><a href="/store-requests.html" data-store-reviews hidden
+          >Store approvals</a
+        ><button class="ui-secondary" type="button" data-change-password>
+          Password</button
+        ><button class="ui-secondary" id="team-signout">Sign out</button>
+      </nav>
+    </header>
+    <main class="page-shell">
+      <p id="team-note" role="status" class="ui-note">Checking staff access…</p>
+      <div id="team-profile"></div>
+      <nav class="services-nav" id="team-tabs"></nav>
+      <section id="team-content"></section>
+    </main>
+    <script defer src="/team.js"></script>
+  </body>
+</html>

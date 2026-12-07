@@ -1,0 +1,32 @@
+# Staging/pilot candidate. Replace the hostname; obtain and configure TLS separately.
+# Put limit_req_zone in nginx's http block, outside this server block:
+# limit_req_zone $binary_remote_addr zone=bongora_api:10m rate=10r/s;
+server {
+    listen 80;
+    server_name shop.example.com;
+    client_max_body_size 2m;
+    # Configure HTTPS and an HTTP->HTTPS redirect before accepting real accounts.
+    # Do not send authenticated traffic over this HTTP example.
+    location / {
+        proxy_pass http://127.0.0.1:5500;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+        proxy_hide_header Server;
+    }
+    location /api/ {
+        limit_req zone=bongora_api burst=20 nodelay;
+        proxy_pass http://127.0.0.1:5500;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+    }
+    location = /api/admin/first-setup { deny all; }
+    location = /healthz { allow 127.0.0.1; deny all; proxy_pass http://127.0.0.1:5500; }
+}

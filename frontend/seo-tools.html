@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SEO execution tools | Bongora</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <a href="/workspace.html">← SEO &amp; Marketing</a>
+      <h1>SEO execution tools</h1>
+      <p id="tool-status" role="status">Checking access…</p>
+      <section class="ui-card">
+        <h2>Local technical SEO audit</h2>
+        <p>
+          Checks up to 20 fixed public pages on this application only:
+          server-rendered title, description, canonical, heading, image alt
+          attributes and structured-data JSON. No external crawling or Google
+          ranking data.
+        </p>
+        <button type="button" id="start-technical">
+          Run local technical audit</button
+        ><button type="button" id="refresh-technical">
+          Refresh technical audits
+        </button>
+        <div id="technical-results"></div>
+      </section>
+      <section class="ui-card">
+        <h2>Bounded catalogue audit</h2>
+        <p>
+          Checks up to 2,000 approved products per background job in batches of
+          100. Reports missing local images, short descriptions and missing
+          explicit image alt text. This is not a remote crawl or a Core Web
+          Vitals measurement.
+        </p>
+        <form id="start-audit">
+          <label
+            >Continue after product ID<input
+              name="after_id"
+              type="number"
+              min="0"
+              value="0"
+              required /></label
+          ><button>Run catalogue audit</button>
+        </form>
+        <button type="button" id="refresh-audits">Refresh audits</button>
+        <div id="audit-results"></div>
+      </section>
+      <section class="ui-card">
+        <h2>Content publication approvals</h2>
+        <p>
+          Write drafts using Content planner in the workspace. Primary Admin
+          approves publication. Published text is a separate snapshot; later
+          draft edits stay private until approved again.
+        </p>
+        <div id="content-results"></div>
+        <button type="button" id="content-previous">Previous</button
+        ><button type="button" id="content-next">Next</button>
+      </section>
+      <section class="ui-card">
+        <h2>Category SEO Studio</h2>
+        <p>
+          Set category titles and descriptions. Empty fields use automatic
+          category metadata. Saving never changes category visibility or
+          products. Primary Admin can restore a prior version.
+        </p>
+        <form id="category-search">
+          <label
+            >Search categories<input
+              name="q"
+              maxlength="100"
+              type="search" /></label
+          ><button>Search categories</button>
+        </form>
+        <div id="category-results"></div>
+        <button type="button" id="category-previous">Previous</button
+        ><button type="button" id="category-next">Next</button>
+      </section>
+      <section class="ui-card">
+        <h2>Merchant product feed</h2>
+        <p>
+          Google Merchant Center: <strong>Not Connected</strong>. XML uses
+          approved products, current variant prices, real flash discounts and
+          availability. Product conditions, identifiers, shipping, tax and
+          eligibility need owner review before connection.
+        </p>
+        <p id="feed-description"></p>
+        <label
+          >Feed page<input
+            id="feed-page"
+            type="number"
+            min="1"
+            value="1" /></label
+        ><a id="feed-link" href="/merchant-feed.xml?page=1"
+          >Open product feed XML</a
+        >
+      </section>
+      <section class="ui-card">
+        <h2>Catalogue keyword ideas</h2>
+        <p>
+          Local wording suggestions from approved product names and short
+          descriptions. Counts are catalogue matches, not Google search volume.
+          Potential duplicate descriptions need human review.
+        </p>
+        <button type="button" id="load-keywords">
+          Refresh catalogue ideas
+        </button>
+        <div id="keyword-results"></div>
+      </section>
+      <section class="ui-card">
+        <h2>Approved internal links</h2>
+        <p>
+          Propose a relevant product link for a published Journal article.
+          Primary Admin approves publication. Links stop appearing automatically
+          when the target product becomes unavailable.
+        </p>
+        <form id="internal-link-form">
+          <label
+            >Published article ID<input
+              name="article_id"
+              type="number"
+              min="1"
+              required /></label
+          ><label
+            >Approved product ID<input
+              name="product_id"
+              type="number"
+              min="1"
+              required /></label
+          ><label
+            >Useful link label<input
+              name="label"
+              minlength="3"
+              maxlength="100"
+              required /></label
+          ><button>Propose internal link</button>
+        </form>
+        <div id="internal-link-list"></div>
+        <button id="link-previous" type="button">Previous</button
+        ><button id="link-next" type="button">Next</button>
+      </section>
+    </main>
+    <script defer src="/seo-tools.js"></script>
+    <script defer src="/editorial.js"></script>
+  </body>
+</html>

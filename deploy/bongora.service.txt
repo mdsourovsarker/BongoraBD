@@ -1,0 +1,23 @@
+[Unit]
+Description=Bongora marketplace application
+After=network.target
+[Service]
+Type=simple
+User=bongora
+Group=bongora
+WorkingDirectory=/srv/bongora
+EnvironmentFile=/etc/bongora.env
+ExecStart=/srv/bongora/.venv/bin/gunicorn --config /srv/bongora/gunicorn.conf.py wsgi:application
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/bongora/backend /srv/bongora/backups /srv/bongora/.bongora.lock
+MemoryMax=1G
+TasksMax=64
+[Install]
+WantedBy=multi-user.target

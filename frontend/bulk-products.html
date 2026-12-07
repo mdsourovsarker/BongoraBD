@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Bulk product import | Bongora</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <a href="/seller.html">← Seller workspace</a>
+      <h1>Bulk product import</h1>
+      <p>
+        Import up to 100 CSV/XLSX rows, under 1 MB. Download the template,
+        replace sample values and use a visible approved category. Repeat
+        product_key for variants and provide a unique SKU per variant. Formulas,
+        macros and external links are rejected. Existing products are never
+        overwritten; new products stay pending for review. Add images separately
+        in Product Studio.
+      </p>
+      <a href="/api/seller/bulk/template.xlsx">Download XLSX template</a>
+      <form id="bulk-preview">
+        <label
+          >CSV or XLSX file<input
+            name="file"
+            type="file"
+            accept=".csv,.xlsx"
+            required /></label
+        ><button>Validate and preview</button>
+      </form>
+      <p id="bulk-status" role="status"></p>
+      <div id="bulk-results"></div>
+      <button id="bulk-commit" type="button" hidden>
+        Create pending products
+      </button>
+    </main>
+    <script defer src="/bulk-products.js"></script>
+  </body>
+</html>

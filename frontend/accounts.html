@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Customer &amp; seller access | Bongora</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <a href="/admin.html"> ← Admin dashboard </a>
+      <h1>Customer &amp; seller access</h1>
+      <p>
+        Suspension revokes sessions and prevents new orders from suspended
+        sellers. Original products, orders, passwords, reviews and media remain
+        intact. Manage employees separately in
+        <a href="/team.html"> Team &amp; employees </a>.
+      </p>
+      <form id="account-filter">
+        <label
+          >Search accounts
+          <input name="q" type="search" maxlength="100" />
+        </label>
+        <label
+          >Role
+          <select name="role">
+            <option value="">All customer/seller roles</option>
+            <option value="customer">Customer</option>
+            <option value="seller">Seller</option>
+            <option value="seller_pending">Pending seller</option>
+          </select>
+        </label>
+        <button>Search</button>
+      </form>
+      <p id="account-status" role="status"></p>
+      <div id="account-list"></div>
+      <button id="accounts-previous" type="button">Previous</button>
+      <button id="accounts-next" type="button">Next</button>
+    </main>
+    <script defer src="/accounts.js"></script>
+  </body>
+</html>

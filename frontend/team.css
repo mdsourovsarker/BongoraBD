@@ -1,0 +1,252 @@
+.team-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px max(20px, calc((100% - 1490px) / 2));
+  background: white;
+  border-bottom: 1px solid #dbe6de;
+}
+.team-header nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.team-header a {
+  text-decoration: none;
+  color: #155d4c;
+  font-size: 14px;
+}
+.team-header .b-logo {
+  font-size: 27px;
+}
+.team-permissions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  border: 1px solid #d4e4db;
+  border-radius: 10px;
+  padding: 14px;
+}
+.team-permissions label {
+  display: flex !important;
+  gap: 9px;
+  align-items: start;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.team-permissions input {
+  width: auto !important;
+  flex: none;
+}
+.team-grid,
+.request-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-block: 20px;
+}
+.team-person {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.team-person > img {
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.team-person h3 {
+  margin: 0 0 6px;
+}
+.team-person p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.permission-tags {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-block: 12px;
+}
+.permission-tags span {
+  font-size: 12px;
+  background: #edf5ef;
+  color: #386450;
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+.identity-link {
+  display: block !important;
+  text-decoration: none;
+  padding: 11px 12px !important;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 13px;
+}
+.identity-link:hover {
+  background: #ffffff10;
+}
+.request-comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.request-comparison > div {
+  padding: 14px;
+  border: 1px solid #d8e7dc;
+  border-radius: 10px;
+  background: #f8fbf9;
+  min-width: 0;
+}
+.request-comparison p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.request-reason {
+  padding: 14px;
+  background: #fff7e8;
+  border-radius: 9px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.staff-password {
+  border: 2px solid #dfb966;
+  background: #fffaf0;
+}
+.team-avatar {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ticket-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-inline-start: 3px solid #bcd9ca;
+  padding: 12px;
+  background: #f7faf8;
+}
+.team-profile-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.team-profile-meta span {
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #eef5f0;
+}
+.ui-dialog {
+  max-height: 90dvh;
+  overflow: auto;
+}
+.team-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.team-table td,
+.team-table th {
+  text-align: start;
+  padding: 12px;
+  border-bottom: 1px solid #dfebe3;
+  overflow-wrap: anywhere;
+}
+.team-grid .ui-card,
+.request-list .ui-card {
+  margin: 0;
+}
+.team-empty {
+  padding: 25px;
+  border: 1px dashed #a4c6b4;
+  border-radius: 12px;
+  background: white;
+}
+#team-content {
+  min-width: 0;
+}
+.team-header [hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  .team-header {
+    align-items: start;
+    padding: 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .team-header nav {
+    gap: 12px;
+    font-size: 12px;
+  }
+  .team-grid,
+  .request-list,
+  .request-comparison {
+    grid-template-columns: 1fr;
+  }
+  .team-permissions {
+    grid-template-columns: 1fr;
+  }
+  .team-person {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .team-person > img {
+    width: 48px;
+    height: 48px;
+  }
+  .team-table {
+    display: block;
+    overflow: auto;
+  }
+  .request-list h2 {
+    font-size: 18px;
+  }
+  .team-header nav a,
+  .team-header nav button {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .page-shell {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+#team-profile .business-compact .profile-identity h1 {
+  font-size: 23px;
+  margin-block: 0 8px;
+}
+#team-profile .business-compact .profile-identity {
+  gap: 16px;
+}
+#team-profile .business-compact .team-profile-meta {
+  gap: 6px;
+}
+#team-profile .business-compact .team-profile-meta span {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.team-header .language-menu {
+  inset-inline-end: 0;
+}
+.team-header .language-menu button {
+  min-height: 40px;
+  width: 100%;
+  border: 0;
+  border-radius: 7px;
+  background: white;
+  color: #173c30;
+}
+@media (max-width: 760px) {
+  #team-profile .business-compact .profile-cover {
+    height: 40px;
+  }
+  #team-profile .business-compact .profile-identity h1 {
+    font-size: 21px;
+  }
+}

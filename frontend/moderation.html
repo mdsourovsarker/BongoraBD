@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Review moderation</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <h1>Review moderation</h1>
+      <a href="/admin.html">Admin dashboard</a>
+      <form id="review-search" class="filter-bar">
+        <label
+          >Target<select name="type">
+            <option value="product">Product</option>
+            <option value="seller">Seller</option>
+          </select></label
+        ><label
+          >Target ID<input name="id" type="number" min="1" required /></label
+        ><button>Search</button>
+      </form>
+      <p id="review-notice" role="status"></p>
+      <div id="review-results">
+        <section class="ui-card empty-state">
+          <h2>Find customer feedback</h2>
+          <p>
+            Choose Product or Seller and enter its ID to view reviews. Review
+            actions are recorded; remove feedback only when moderation is
+            justified.
+          </p>
+        </section>
+      </div>
+    </main>
+    <script defer src="/moderation.js"></script>
+  </body>
+</html>

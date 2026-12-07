@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Store change requests | Bongora</title>
+    <link rel="stylesheet" href="/team.css" />
+  </head>
+  <body>
+    <header class="team-header">
+      <a class="b-logo" href="/">bongora.</a>
+      <nav>
+        <a data-link-role="admin,employee" href="/team.html">Staff tools</a
+        ><a data-link-role="admin,seller" href="/business.html"
+          >Business profile</a
+        ><a data-link-role="admin" href="/admin.html">Admin</a
+        ><a data-link-role="seller" href="/seller.html">Seller</a>
+      </nav>
+    </header>
+    <main class="page-shell">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">STORE IDENTITY / APPROVALS</p>
+          <h1>Store change requests</h1>
+          <p>
+            Names, categories and descriptions stay unchanged until a request is
+            approved.
+          </p>
+        </div>
+        <button class="ui-button" data-request-store hidden>
+          Request store changes
+        </button>
+      </div>
+      <p id="request-note" class="ui-note" role="status"></p>
+      <form class="filter-bar" id="request-filter">
+        <label
+          >Search requests<input
+            type="search"
+            name="q"
+            placeholder="Store, request ID or reason" /></label
+        ><label
+          >Status<select name="status" aria-label="Status">
+            <option value="">All statuses</option>
+            <option>pending</option>
+            <option>approved</option>
+            <option>rejected</option>
+            <option>withdrawn</option>
+          </select></label
+        >
+      </form>
+      <div id="store-request-list" class="request-list"></div>
+      <nav aria-label="Request pages" class="inline-actions">
+        <button type="button" id="request-previous" class="ui-secondary">
+          Previous</button
+        ><button type="button" id="request-next" class="ui-secondary">
+          Next
+        </button>
+      </nav>
+    </main>
+    <script defer src="/store-settings.js"></script>
+    <script defer src="/team.js"></script>
+  </body>
+</html>

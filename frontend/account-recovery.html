@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Account recovery | Bongora</title>
+  </head>
+  <body class="security-page">
+    <main class="security-main">
+      <a href="/signin.html">← Sign in</a>
+      <h1>Account recovery</h1>
+      <p>
+        Email delivery: Not Connected. Request recovery, then contact support to
+        verify ownership. An authorized administrator can provide a short-lived
+        token privately.
+      </p>
+      <form id="request-reset">
+        <label
+          >Email<input
+            type="email"
+            name="email"
+            maxlength="254"
+            required
+            autocomplete="email" /></label
+        ><button>Request recovery</button>
+      </form>
+      <h2>Use recovery token</h2>
+      <form id="complete-reset">
+        <label
+          >One-time token<input
+            name="token"
+            maxlength="128"
+            required
+            autocomplete="off" /></label
+        ><label
+          >New password<input
+            name="new_password"
+            type="password"
+            minlength="8"
+            maxlength="128"
+            required
+            autocomplete="new-password" /></label
+        ><label
+          >Confirm password<input
+            name="confirm"
+            type="password"
+            minlength="8"
+            maxlength="128"
+            required
+            autocomplete="new-password" /></label
+        ><button>Reset password</button>
+      </form>
+      <p id="recovery-status" role="status" aria-live="polite"></p>
+      <section id="owner-recovery" hidden>
+        <h2>Verified owner-assisted requests</h2>
+        <p>
+          Only issue a token after verifying the requester owns the account. No
+          email will be sent. Tokens expire in 15 minutes and can be used once.
+        </p>
+        <button id="refresh-requests" type="button">Refresh requests</button>
+        <div id="recovery-requests"></div>
+        <button id="previous-requests" type="button">Previous</button
+        ><span id="recovery-page"></span
+        ><button id="next-requests" type="button">Next</button>
+        <p id="issued-token" role="status"></p>
+      </section>
+    </main>
+    <script defer src="/account-recovery.js"></script>
+  </body>
+</html>

@@ -1,0 +1,36 @@
+.bongora.lock
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+secrets/
+*.pem
+*.key
+backend/admin_setup_key.txt
+DEMO_SELLER_CREDENTIALS.local.txt
+
+# Runtime data and private files
+backend/*.sqlite3
+backend/*.sqlite3-*
+backend/uploads/
+backend/private/
+backups/
+reports/
+
+# Generated dependencies and caches
+node_modules/
+**/.venv/
+**/venv/
+**/.qa-venv/
+**/.playwright-browsers/
+**/node_modules/
+**/.git/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log

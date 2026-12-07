@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Business Profile | Bongora</title>
+  </head>
+  <body>
+    <header></header>
+    <main class="page-shell">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">BONGORA / BUSINESS CONTROL</p>
+          <h1 id="business-title">Business profile</h1>
+          <p class="subtext" id="business-identity"></p>
+        </div>
+        <a class="ui-secondary" id="business-back" href="/">Dashboard</a>
+      </div>
+      <nav class="services-nav">
+        <button class="ui-button" data-business-tab="overview">
+          Seller & order overview</button
+        ><button class="ui-secondary" data-business-tab="notices">
+          Notices <span id="notice-count"></span></button
+        ><button class="ui-secondary" data-business-tab="control">
+          Operations & security</button
+        ><a class="ui-secondary" href="/finance.html">Financial Management</a
+        ><a class="ui-secondary" href="/service-center.html">Support inbox</a>
+      </nav>
+      <p role="status" id="business-note" class="ui-note"></p>
+      <div id="business-content"></div>
+    </main>
+    <script defer src="/business.js"></script>
+  </body>
+</html>

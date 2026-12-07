@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Financial Management | Bongora</title>
+  </head>
+  <body>
+    <header></header>
+    <main class="page-shell">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">BONGORA / OPERATIONS</p>
+          <h1 data-i18n="finance">Financial Management</h1>
+          <p class="subtext" data-i18n="financeIntro">
+            A clear view of collections, commissions, refunds and payouts.
+          </p>
+        </div>
+        <a class="ui-secondary" id="back-dashboard" href="/">Dashboard</a>
+      </div>
+      <details class="ui-card">
+        <summary>Understand your balances</summary>
+        <p class="ui-note">
+          COD collections record money actually received. Refunds reverse
+          recorded proceeds. Commission is calculated from each order's saved
+          rate. Available balance also accounts for approved or requested
+          payouts and any commission credit.
+        </p>
+        <p class="ui-note">
+          Date filters use order placement dates. Seller balances and payout
+          reservations are all-time. Recording a payment does not transfer
+          money.
+        </p>
+        <a class="ui-secondary" href="/business.html"
+          >Commission statements & receipts</a
+        >
+      </details>
+      <div id="financial-workspace"></div>
+    </main>
+    <script>
+      window.addEventListener("DOMContentLoaded", async () => {
+        try {
+          const identity = await BongoraOps.api("/api/me");
+          let me = identity.user;
+          const staff = identity.staff;
+          if (
+            me?.role === "employee" &&
+            staff?.permissions?.includes("finance_read")
+          ) {
+            BongoraOps.staffPermissions = staff.permissions;
+            me = { ...me, role: "admin", actual_role: "employee" };
+          }
+          if (!me || !["admin", "seller"].includes(me.role)) {
+            location.assign("/signin.html");
+            return;
+          }
+          document.querySelector("#back-dashboard").href =
+            me.actual_role === "employee"
+              ? "/team.html"
+              : "/" + me.role + ".html";
+          if (me.actual_role === "employee")
+            document.querySelector('a[href="/business.html"]').hidden = true;
+          await BongoraOps.finance(
+            document.querySelector("#financial-workspace"),
+            me,
+          );
+        } catch (e) {
+          document.querySelector("#financial-workspace").textContent =
+            e.message;
+        }
+      });
+    </script>
+  </body>
+</html>

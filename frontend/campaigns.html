@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Campaign studio | Bongora</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <a href="/workspace.html">← SEO &amp; Marketing</a>
+      <h1>Campaign studio</h1>
+      <p>
+        Plan consent-based campaigns, obtain Admin approval and prepare local
+        draft messages. Email provider: <strong>Not Connected</strong>. Nothing
+        is sent. Cart follow-up uses consented cart-view signals, which do not
+        prove that a cart contained items.
+      </p>
+      <p id="campaign-status" role="status"></p>
+      <section class="ui-card">
+        <h2>Campaign draft</h2>
+        <form id="campaign-form">
+          <label
+            >Title<input
+              name="title"
+              maxlength="160"
+              minlength="2"
+              required /></label
+          ><label
+            >Subject<input name="subject" maxlength="160" required /></label
+          ><label
+            >Plain-text message<textarea
+              name="body"
+              maxlength="10000"
+              rows="7"
+              required
+            ></textarea>
+          </label>
+          <p>
+            Variables: {name}, {unsubscribe_url}. An unsubscribe link is always
+            included.
+          </p>
+          <label
+            >Audience<select name="segment">
+              <option value="newsletter">
+                Customers who opted into marketing
+              </option>
+              <option value="cart_followup">
+                Marketing opt-in + consenting cart-view follow-up signal
+              </option>
+            </select></label
+          ><label
+            >Prepare after (your local time)<input
+              name="scheduled"
+              type="datetime-local"
+              required /></label
+          ><button>Save campaign draft</button
+          ><button type="reset">New draft</button>
+        </form>
+      </section>
+      <div id="campaign-list"></div>
+      <button id="campaign-previous" type="button">Previous</button
+      ><button id="campaign-next" type="button">Next</button>
+    </main>
+    <script defer src="/campaigns.js"></script>
+  </body>
+</html>

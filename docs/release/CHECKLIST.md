@@ -1,0 +1,16 @@
+# Development checklist
+- [x] Preserve uploaded ZIP and untouched extracted source.
+- [x] Inspect backend, frontend, schema, workflows and update/restore machinery.
+- [x] Run baseline regression tests and reproduce tracking failure.
+- [x] Correct commit-before-response ordering and bind checkout retry payloads.
+- [x] Add focused release regression coverage and rerun core suites.
+- [x] Add shared navigation, required font families, fluid width and admin shortcuts.
+- [x] Implement genuine scoped SEO/marketing planning and product SEO persistence.
+- [x] Dry-run migrations against a copy; verify source database hash unchanged.
+- [x] Add staging deployment, migration and recovery guidance.
+- [ ] Complete remaining core account/support/admin workflows.
+- [ ] Complete advanced SEO/marketing features and authorized live integrations.
+- [x] Bundle optimized local Inter/Hind Siliguri fonts.
+- [ ] Complete image/variant SEO optimization.
+- [ ] Production architecture, PostgreSQL adapter and audited load/security testing.
+- [ ] Business policy acceptance, TLS and offsite recovery drill before launch.

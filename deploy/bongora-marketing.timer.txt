@@ -1,0 +1,8 @@
+[Unit]
+Description=Prepare due local campaign drafts and apply bounded retention
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=60
+[Install]
+WantedBy=timers.target

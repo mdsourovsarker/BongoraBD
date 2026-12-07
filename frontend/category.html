@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#102f2b" />
+    <title>{{TITLE}} | Bongora</title>
+    <meta name="description" content="{{DESCRIPTION}}" />
+    <meta name="robots" content="index,follow" />
+    <link rel="canonical" href="{{CANONICAL}}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bongora" />
+    <meta property="og:locale" content="bn_BD" />
+    <meta property="og:url" content="{{CANONICAL}}" />
+    <meta property="og:title" content="{{TITLE}} | Bongora" />
+    <meta property="og:description" content="{{DESCRIPTION}}" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="{{TITLE}} | Bongora" />
+    <meta name="twitter:description" content="{{DESCRIPTION}}" />
+    <script type="application/ld+json">
+      {{SCHEMA}}
+    </script>
+    <link rel="stylesheet" href="/category-premium.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="logo" href="/">◈ BONGORA</a>
+        <nav aria-label="প্রধান মেনু">
+          <a href="/">হোম</a><a href="/category.html">ক্যাটাগরি</a
+          ><a href="/products.html">সব পণ্য</a><a href="/cart.html">কার্ট</a
+          ><a href="/become-seller.html">সেলার হোন</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="breadcrumb">{{BREADCRUMB}}</div>
+      <section class="intro">
+        <span class="eyebrow">BONGORA MARKETPLACE</span>
+        <h1>{{TITLE}}</h1>
+        <p>{{DESCRIPTION}}</p>
+      </section>
+      <section aria-label="সাবক্যাটাগরি">
+        <div class="section-title">
+          <h2>ক্যাটাগরি এক্সপ্লোর করুন</h2>
+          <a href="/category.html">সব ক্যাটাগরি →</a>
+        </div>
+        <div class="category-grid">{{CATEGORIES}}</div>
+      </section>
+      <section>
+        <div class="section-title">
+          <h2>পণ্যসমূহ <small>({{COUNT}})</small></h2>
+          <label
+            >সাজান
+            <select id="sort" aria-label="পণ্য সাজান">
+              <option value="new">নতুন আগে</option>
+              <option value="low">দাম: কম থেকে বেশি</option>
+              <option value="high">দাম: বেশি থেকে কম</option>
+            </select></label
+          >
+        </div>
+        <div class="products" id="productGrid">{{PRODUCTS}}</div>
+      </section>
+      <section id="related">
+        <div class="section-title"><h2>আপনার ভালো লাগতে পারে</h2></div>
+        <div class="products">{{RELATED}}</div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">© Bongora · বাংলাদেশের উদ্যোক্তাদের মার্কেটপ্লেস</div>
+    </footer>
+    <script defer src="/category-premium.js"></script>
+  </body>
+</html>

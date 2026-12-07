@@ -1,0 +1,56 @@
+/* Scoped public product gallery/variant UI; does not override marketplace theme. */
+.product-layout .variant-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 18px 0;
+  padding: 16px;
+  background: #f2f9f6;
+  border: 1px solid #dcece6;
+  border-radius: 14px;
+}
+.product-layout .variant-picker label {
+  font-size: 13px;
+  font-weight: 750;
+  color: #20594f;
+}
+.product-layout .variant-picker select {
+  width: 100%;
+  max-width: 430px;
+  min-height: 45px;
+  padding: 9px 12px;
+  border: 1px solid #b7d5ca;
+  border-radius: 9px;
+  background: white;
+  color: #164b42;
+  font: inherit;
+}
+.product-layout .thumbs {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.product-layout .thumb {
+  border: 2px solid transparent;
+  background: white;
+  border-radius: 10px;
+  padding: 4px;
+  cursor: pointer;
+  overflow: hidden;
+  width: 70px;
+  height: 70px;
+}
+.product-layout .thumb.active,
+.product-layout .thumb:focus-visible {
+  border-color: #007d6c;
+}
+.product-layout .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.product-layout .hero-photo img {
+  max-width: 100%;
+  object-fit: contain;
+}
