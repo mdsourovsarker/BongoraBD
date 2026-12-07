@@ -1,6 +1,21 @@
 # Bongora Project Progress
 
-Last updated: 2026-12-01
+Last updated: 2026-12-07
+
+## GitHub source publication — COMPLETED — 2026-12-07
+
+- Published the complete current marketplace and chatbot source to
+  `sourov107/Bongora` on `main` in commit
+  `6c59e9bedd50e558f5d0ff4017e93201fd2594fa` (374 files).
+- The local `main` and `origin/main` commit IDs matched after push, and the
+  root worktree was clean.
+- Local databases, uploads, private files, setup keys, chatbot `.env`, local
+  demo credentials, virtual environments, generated browser binaries and the
+  chatbot's nested `.git` metadata were excluded. The nested chatbot checkout
+  remains intact locally with its pre-existing uncommitted work.
+- The project release secret scan and a limited scan of staged text files found
+  no known credential signatures. This source-publication task did not rerun
+  the application test suites and is not a production-readiness certification.
 
 ## Current handoff — marketplace frontend redesign queued — 2026-12-01
 
