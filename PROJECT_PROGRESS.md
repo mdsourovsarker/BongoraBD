@@ -1,6 +1,21 @@
 # Bongora Project Progress
 
-Last updated: 2026-12-07
+Last updated: 2026-12-10
+
+## One-click Windows local launcher — COMPLETED — 2026-12-10
+
+- Updated `Start_Bongora.bat` to reuse an already-running Bongora server,
+  start the marketplace and integrated chatbot when needed, wait for the
+  marketplace health endpoint, and open the homepage in the default browser.
+- Removed the hard-coded Python 3.12 runtime probe that printed a misleading
+  missing-runtime error when a supported newer Python was installed. Python
+  3.11+ is accepted; Python 3.12 remains the tested version.
+- Verified a clean launch and a repeat launch with the marketplace at
+  `http://127.0.0.1:5500/`, chatbot health `ok`, database `ok`, and the
+  browser homepage loaded. Repeat launch reused the running server without a
+  lock error.
+- `python -B -m unittest discover -s tests -p test_release.py` passed all 43
+  tests; `git diff --check` passed.
 
 ## GitHub source publication — COMPLETED — 2026-12-07
 

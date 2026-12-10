@@ -20,7 +20,7 @@ Safe_Update verified backup নেয়; DB/uploads/private/setupkey/env overwrite
 
 ## অন্য PC
 
-Windows PC-তে Python 3.12 install করুন (3.11+ গ্রহণযোগ্য), তারপর portable project folder খুলে `Start_Bongora.bat` চালান। প্রথমবার এটি project-এর `.venv` তৈরি করে এবং `requirements-local.txt`-এর pinned marketplace dependency install করে; `START_CHECK.bat` একই environment ব্যবহার করে। প্রথম install-এ internet লাগবে। Linux/macOS-এ `python3 Setup_Bongora.py`, তারপর `.venv/bin/python backend/server.py serve --port 5500` চালান।
+Windows PC-তে Python 3.11 বা নতুন সংস্করণ install করুন (Python 3.12 tested), তারপর portable project folder থেকে `Start_Bongora.bat`-এ double-click করুন। এটি দরকার হলে project-এর `.venv` তৈরি ও pinned dependency install করবে, marketplace এবং configured chatbot চালু করবে, তারপর browser-এ `http://127.0.0.1:5500/` খুলবে। Server আগে থেকেই চললে সেটি reuse হবে; duplicate চালানোর দরকার নেই। Site ব্যবহার করার সময় marketplace ও chatbot-এর server window খোলা রাখুন। `START_CHECK.bat` একই environment ব্যবহার করে। প্রথম install-এ internet লাগবে। Linux/macOS-এ `python3 Setup_Bongora.py`, তারপর `.venv/bin/python backend/server.py serve --port 5500` চালান।
 
 Chatbot-এর আলাদা Python environment তৈরি হয়, কিন্তু MySQL server/database ও private `chatbot/backend/.env` settings স্বয়ংক্রিয়ভাবে বানানো হয় না। এগুলো না থাকলে Marketplace চলবে, Chatbot offline থাকবে—তার `.env.example` দেখে গোপন credential নিরাপদে আলাদা করে configure করুন। কোনো PC-র Python system install, MySQL, API key বা owner credential স্বয়ংক্রিয়ভাবে/অনুমতি ছাড়া install বা তৈরি করা হয় না।
 
