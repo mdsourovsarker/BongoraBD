@@ -1,21 +1,64 @@
 # Bongora Project Progress
 
-Last updated: 2026-12-10
+Last updated: 2026-12-12
+
+## Cloudflare migration approved — IN PROGRESS — 2026-12-12
+
+- Owner approved the completed repository audit and Cloudflare migration plan.
+- Added the migration baseline reports:
+  [MIGRATION_REPORT.md](MIGRATION_REPORT.md),
+  [TECH_STACK_ANALYSIS.md](TECH_STACK_ANALYSIS.md),
+  [DATABASE_ANALYSIS.md](DATABASE_ANALYSIS.md),
+  [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md),
+  [SEO_AUDIT.md](SEO_AUDIT.md), and
+  [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
+- Migration findings preserve the existing Python/SQLite application as the
+  behavior and data baseline. Cloudflare Workers, D1, R2 and Pages/Workers
+  Static Assets remain target migration components, not approved production
+  deployment actions.
+- No database records, live Cloudflare configuration, DNS, source architecture,
+  package versions or production deployment were changed during the audit.
+- **Phase 1 frontend/UI/UX remains IN PROGRESS** until the fresh dashboard and
+  whole-site acceptance gate is verified.
+- **Phase 2 backend, database and API migration remains BLOCKED** until Phase 1
+  frontend completion is recorded.
+- Next implementation priority: complete and verify the frontend Phase 1 work;
+  then begin staged Cloudflare read-only architecture and route mapping.
+- No public deployment, paid service activation or live-domain cutover is
+  authorized by this approval.
+
+## Grounded chatbot catalog answers — IN PROGRESS — 2026-12-10
+
+- Reproduced the screenshot query `Ki ki product ache jante pari`: language
+  detection returned `banglish`, intent detection returned `product_or_order`,
+  and the broad question incorrectly went through exact-term search.
+- The live marketplace currently returns zero approved products. The chatbot
+  must report that verified empty catalog honestly rather than imply products
+  exist or ask for an exact name.
+- Added Banglish/Bengali/English collection-question routing, verified catalog
+  browsing and product-card responses; empty/unavailable catalog responses
+  remain explicit. Focused chatbot API tests (35) and marketplace catalog tests
+  (16) passed. Browser/API verification after restart is pending.
 
 ## One-click Windows local launcher — COMPLETED — 2026-12-10
 
 - Updated `Start_Bongora.bat` to reuse an already-running Bongora server,
   start the marketplace and integrated chatbot when needed, wait for the
   marketplace health endpoint, and open the homepage in the default browser.
+  Set the chatbot API URL before starting the marketplace so the homepage
+  includes the chat widget; detect older servers missing the widget and give
+  the owner clear restart instructions.
 - Removed the hard-coded Python 3.12 runtime probe that printed a misleading
   missing-runtime error when a supported newer Python was installed. Python
   3.11+ is accepted; Python 3.12 remains the tested version.
 - Verified a clean launch and a repeat launch with the marketplace at
   `http://127.0.0.1:5500/`, chatbot health `ok`, database `ok`, and the
-  browser homepage loaded. Repeat launch reused the running server without a
-  lock error.
+  browser homepage loaded. Confirmed the widget appears at the bottom-right,
+  opens, and reports a connected support server. Repeat launch reused the
+  running server without a lock error.
 - `python -B -m unittest discover -s tests -p test_release.py` passed all 43
-  tests; `git diff --check` passed.
+  tests before the widget-order regression was added; the focused suite was
+  rerun after the fix. `git diff --check` passed.
 
 ## GitHub source publication — COMPLETED — 2026-12-07
 
