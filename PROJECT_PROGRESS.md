@@ -27,6 +27,29 @@ Last updated: 2026-12-12
 - No public deployment, paid service activation or live-domain cutover is
   authorized by this approval.
 
+### Phase 1 migration gate verification — COMPLETED — 2026-12-12
+
+- `node tests/dashboard.browser.cjs` passed at 390px, 768px and 1440px for
+  Admin and Seller dashboards, KPIs, charts, unread routing, reduced motion,
+  date filtering and CSV export.
+- `node tests/homepage-ui.browser.cjs` passed for responsive layouts, homepage
+  SEO, search/reset, testimonials and localized newsletter disclosure.
+- `node tests/theme-contrast.browser.cjs` passed for dark-mode text contrast
+  across public, customer, Seller and Admin routes.
+- `node tests/seo-metadata.browser.cjs` passed canonical, robots, Open Graph,
+  Twitter metadata and private-route noindex behavior.
+- `node tests/navbar.browser.cjs` passed at 390px, 768px, 1536px and 1711px
+  with account controls and no horizontal overflow or page errors.
+- `node tests/experience.browser.cjs` passed mobile/tablet/desktop layouts,
+  customer and support workflows, Admin/Seller routes, four languages, RTL,
+  persistence and no JavaScript page errors.
+- Phase 1 frontend/UI/UX is therefore recorded as COMPLETED for the migration
+  gate. These browser checks are evidence, not a complete production-readiness
+  certification.
+- Phase 2 backend/database/API migration is now eligible to begin. Work remains
+  staging-only: no database modification, live DNS change, deployment or paid
+  Cloudflare feature activation is authorized.
+
 ## Grounded chatbot catalog answers — IN PROGRESS — 2026-12-10
 
 - Reproduced the screenshot query `Ki ki product ache jante pari`: language
