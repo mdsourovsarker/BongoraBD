@@ -3,6 +3,7 @@ import infoContent from "../../backend/info-content.json" with { type: "json" };
 interface Env {
   CATALOG: D1Database;
   ADMIN_BOOTSTRAP_TOKEN?: string;
+  ADMIN_MFA_KEY?: string;
   PUBLIC_MEDIA?: R2Bucket;
   ASSETS?: Fetcher;
 }
@@ -275,6 +276,58 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function decodeMfaKey(encoded: string | undefined): Uint8Array | null {
+  if (!encoded) return null;
+  const normalized = encoded.trim();
+  if (/^[a-f0-9]{64}$/i.test(normalized)) {
+    return Uint8Array.from(normalized.match(/.{2}/g)!.map((byte) => parseInt(byte, 16)));
+  }
+  try {
+    const decoded = atob(normalized);
+    const bytes = Uint8Array.from(decoded, (character) => character.charCodeAt(0));
+    return bytes.byteLength === 32 ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
+async function encryptMfaSecret(secret: string, keyText: string | undefined): Promise<string> {
+  const keyBytes = decodeMfaKey(keyText);
+  if (!keyBytes) return secret;
+  const keyBuffer = new ArrayBuffer(32);
+  new Uint8Array(keyBuffer).set(keyBytes);
+  const key = await crypto.subtle.importKey("raw", keyBuffer, { name: "AES-GCM" }, false, ["encrypt"]);
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: nonce },
+    key,
+    new TextEncoder().encode(secret),
+  ));
+  const encode = (bytes: Uint8Array) =>
+    btoa(String.fromCharCode(...bytes));
+  return `enc:v1:${encode(nonce)}:${encode(ciphertext)}`;
+}
+
+async function decryptMfaSecret(secret: string, keyText: string | undefined): Promise<string> {
+  if (!secret.startsWith("enc:v1:")) return secret;
+  const keyBytes = decodeMfaKey(keyText);
+  if (!keyBytes) throw new Error("MFA encryption key is unavailable");
+  const parts = secret.split(":");
+  if (parts.length !== 4) throw new Error("Invalid encrypted MFA secret");
+  const decode = (value: string) => Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+  const nonce = decode(parts[2]);
+  const ciphertext = decode(parts[3]);
+  const keyBuffer = new ArrayBuffer(32);
+  new Uint8Array(keyBuffer).set(keyBytes);
+  const key = await crypto.subtle.importKey("raw", keyBuffer, { name: "AES-GCM" }, false, ["decrypt"]);
+  const plaintext = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: nonce },
+    key,
+    ciphertext,
+  );
+  return new TextDecoder().decode(plaintext);
+}
+
 async function makeStagingPassword(password: string): Promise<string> {
   if (password.length < 8 || password.length > 128) throw new TypeError("Password must be 8-128 characters");
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -399,6 +452,7 @@ async function verifyStagingAdminCode(
   userId: number,
   code: unknown,
   allowPending = false,
+  mfaKey?: string,
 ): Promise<boolean> {
   const factor = await db.prepare(`SELECT secret,enabled,last_step
     FROM staging_admin_mfa WHERE user_id=?`)
@@ -409,11 +463,17 @@ async function verifyStagingAdminCode(
   }
   const supplied = code.trim();
   const currentStep = Math.floor(Date.now() / 30_000);
+  let secret: string;
+  try {
+    secret = await decryptMfaSecret(factor.secret, mfaKey);
+  } catch {
+    return false;
+  }
   if (/^\d{6}$/.test(supplied)) {
     for (const step of [currentStep - 1, currentStep, currentStep + 1]) {
       if (
         step > factor.last_step &&
-        constantTimeEqual(await stagingTotp(factor.secret, step), supplied)
+        constantTimeEqual(await stagingTotp(secret, step), supplied)
       ) {
         const updated = await db.prepare(`UPDATE staging_admin_mfa
           SET last_step=? WHERE user_id=? AND last_step<?`)
@@ -793,12 +853,15 @@ async function stagingTicketList(
   if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
   if (user.active !== 1) return jsonResponse(request, 403, { error: "Account unavailable" });
   if (user.role === "admin") {
-    const admin = await stagingAdminRequired(request, db);
+    const admin = await stagingAdminRequired(request, db, "support");
     if (admin instanceof Response) return admin;
+  } else if (user.role === "employee") {
+    const employee = await stagingAdminRequired(request, db, "support");
+    if (employee instanceof Response) return employee;
   } else if (user.role !== "customer" && user.role !== "seller") {
     return jsonResponse(request, 403, { error: "Customer, seller or admin account required" });
   }
-  const isAdmin = user.role === "admin";
+  const isAdmin = user.role === "admin" || user.role === "employee";
   const tickets = await db.prepare(`SELECT t.id,t.owner_id,t.kind,t.item_id,t.subject,
     t.status,t.created_at,t.updated_at,t.refund_reference,u.fullname AS owner_name
     FROM staging_support_tickets t JOIN staging_users u ON u.id=t.owner_id
@@ -922,8 +985,11 @@ async function stagingTicketReply(
   if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
   if (user.active !== 1) return jsonResponse(request, 403, { error: "Account unavailable" });
   if (user.role === "admin") {
-    const admin = await stagingAdminRequired(request, db);
+    const admin = await stagingAdminRequired(request, db, "support");
     if (admin instanceof Response) return admin;
+  } else if (user.role === "employee") {
+    const employee = await stagingAdminRequired(request, db, "support");
+    if (employee instanceof Response) return employee;
   } else if (user.role !== "customer" && user.role !== "seller") {
     return jsonResponse(request, 403, { error: "Customer, seller or admin account required" });
   }
@@ -937,7 +1003,7 @@ async function stagingTicketReply(
     .bind(ticketId)
     .first<{ id: number; owner_id: number; status: string }>();
   if (!ticket) return jsonResponse(request, 404, { error: "Ticket not found" });
-  if (user.role !== "admin" && user.id !== ticket.owner_id) {
+  if (user.role !== "admin" && user.role !== "employee" && user.id !== ticket.owner_id) {
     return jsonResponse(request, 403, { error: "Not your ticket" });
   }
   if (ticket.status === "resolved" || ticket.status === "rejected") {
@@ -962,7 +1028,7 @@ async function stagingTicketStatus(
   request: Request,
   db: D1Database,
 ): Promise<Response> {
-  const admin = await stagingAdminRequired(request, db);
+  const admin = await stagingAdminRequired(request, db, "support");
   if (admin instanceof Response) return admin;
   const data = await readJson(request);
   const ticketId = data.ticket_id;
@@ -1245,8 +1311,12 @@ async function stagingFinance(
   if (user.active !== 1) return jsonResponse(request, 403, { error: "Account unavailable" });
   let storeId: number | null = null;
   if (user.role === "admin") {
-    const admin = await stagingAdminRequired(request, db);
+    const admin = await stagingAdminRequired(request, db, "finance_read");
     if (admin instanceof Response) return admin;
+  } else if (user.role === "employee") {
+    const employee = await stagingAdminRequired(request, db, "finance_read");
+    if (employee instanceof Response) return employee;
+    storeId = null;
   } else if (user.role === "seller") {
     const seller = await stagingSellerRequired(request, db);
     if (seller instanceof Response) return seller;
@@ -1298,7 +1368,7 @@ async function stagingFinanceCollect(
   request: Request,
   db: D1Database,
 ): Promise<Response> {
-  const admin = await stagingAdminRequired(request, db);
+  const admin = await stagingAdminRequired(request, db, "finance_manage");
   if (admin instanceof Response) return admin;
   const data = await readJson(request);
   const itemId = data.item_id;
@@ -1461,7 +1531,7 @@ async function stagingPayoutStatus(
   request: Request,
   db: D1Database,
 ): Promise<Response> {
-  const admin = await stagingAdminRequired(request, db);
+  const admin = await stagingAdminRequired(request, db, "finance_manage");
   if (admin instanceof Response) return admin;
   const data = await readJson(request);
   const payoutId = data.payout_id;
@@ -1551,7 +1621,7 @@ async function stagingFinancialApprovalApi(
   db: D1Database,
   url: URL,
 ): Promise<Response> {
-  const admin = await stagingAdminRequired(request, db);
+  const admin = await stagingAdminRequired(request, db, "finance_approve");
   if (admin instanceof Response) return admin;
   const action = url.pathname.slice("/api/financial-approvals/".length);
   if (action === "policy") {
@@ -2029,7 +2099,7 @@ async function stagingTeamApi(request: Request, db: D1Database, url: URL): Promi
   return jsonResponse(request, 404, { error: "Team endpoint not found" });
 }
 
-async function stagingAdminMfa(request: Request, db: D1Database): Promise<Response> {
+async function stagingAdminMfa(request: Request, db: D1Database, mfaKey?: string): Promise<Response> {
   const user = await stagingUser(request, db);
   if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
   if (user.role !== "admin" || user.active !== 1) {
@@ -2070,10 +2140,11 @@ async function stagingAdminMfa(request: Request, db: D1Database): Promise<Respon
       return jsonResponse(request, 409, { error: "MFA already enabled" });
     }
     const secret = encodeBase32(crypto.getRandomValues(new Uint8Array(20)));
+    const storedSecret = await encryptMfaSecret(secret, mfaKey);
     await db.prepare(`INSERT INTO staging_admin_mfa(user_id,secret,enabled,last_step,created_at)
       VALUES(?,?,0,-1,?)
       ON CONFLICT(user_id) DO UPDATE SET secret=excluded.secret,last_step=-1,created_at=excluded.created_at`)
-      .bind(user.id, secret, new Date().toISOString())
+      .bind(user.id, storedSecret, new Date().toISOString())
       .run();
     return jsonResponse(request, 200, {
       secret,
@@ -2085,7 +2156,7 @@ async function stagingAdminMfa(request: Request, db: D1Database): Promise<Respon
     if (factor.enabled === 1) {
       return jsonResponse(request, 409, { error: "MFA already enabled" });
     }
-    if (!(await verifyStagingAdminCode(db, user.id, data.code, true))) {
+    if (!(await verifyStagingAdminCode(db, user.id, data.code, true, mfaKey))) {
       return jsonResponse(request, 403, { error: "Invalid or reused authenticator code" });
     }
     const recoveryCodes = Array.from({ length: 8 }, () => {
@@ -2116,7 +2187,7 @@ async function stagingAdminMfa(request: Request, db: D1Database): Promise<Respon
   if (action === "disable") {
     if (
       factor.enabled !== 1 ||
-      !(await verifyStagingAdminCode(db, user.id, data.code))
+      !(await verifyStagingAdminCode(db, user.id, data.code, false, mfaKey))
     ) {
       return jsonResponse(request, 403, { error: "Authenticator or recovery code required" });
     }
@@ -2138,10 +2209,35 @@ async function stagingAdminMfa(request: Request, db: D1Database): Promise<Respon
 async function stagingAdminRequired(
   request: Request,
   db: D1Database,
+  employeePermission?: string,
 ): Promise<StagingUser | Response> {
   const user = await stagingUser(request, db);
   if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
-  if (user.role !== "admin" || user.active !== 1) {
+  if (user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Account unavailable" });
+  }
+  if (user.role === "employee" && employeePermission) {
+    const employee = await db.prepare(`SELECT active,must_change_password,permissions
+      FROM staging_employees WHERE user_id=?`)
+      .bind(user.id)
+      .first<{ active: number; must_change_password: number; permissions: string }>();
+    if (!employee || employee.active !== 1) {
+      return jsonResponse(request, 403, { error: "Staff account inactive" });
+    }
+    if (employee.must_change_password === 1) {
+      return jsonResponse(request, 403, {
+        error: "Change your temporary password before accessing staff tools",
+        password_change_required: true,
+      });
+    }
+    let permissions: string[] = [];
+    try { permissions = JSON.parse(employee.permissions || "[]"); } catch { permissions = []; }
+    if (!permissions.includes(employeePermission)) {
+      return jsonResponse(request, 403, { error: "This staff account does not have permission for this operation" });
+    }
+    return user;
+  }
+  if (user.role !== "admin") {
     return jsonResponse(request, 403, { error: "Admin account required" });
   }
   const factor = await db.prepare(`SELECT enabled FROM staging_admin_mfa
@@ -2564,7 +2660,7 @@ async function stagingAdminProducts(
   request: Request,
   db: D1Database,
 ): Promise<Response> {
-  const admin = await stagingAdminRequired(request, db);
+  const admin = await stagingAdminRequired(request, db, "products_read");
   if (admin instanceof Response) return admin;
   const products = await db.prepare(`SELECT p.id,p.product_code,p.name,p.category,
     p.short_description,p.description,p.price_paisa,p.stock,p.status,p.created_at,
@@ -2595,7 +2691,7 @@ async function stagingAdminProductReview(
   request: Request,
   db: D1Database,
 ): Promise<Response> {
-  const admin = await stagingAdminRequired(request, db);
+  const admin = await stagingAdminRequired(request, db, "products_manage");
   if (admin instanceof Response) return admin;
   const data = await readJson(request);
   const productId = Number(data.product_id);
@@ -2629,7 +2725,7 @@ async function stagingAdminCategories(
   request: Request,
   db: D1Database,
 ): Promise<Response> {
-  const admin = await stagingAdminRequired(request, db);
+  const admin = await stagingAdminRequired(request, db, "products_read");
   if (admin instanceof Response) return admin;
   const categories = await db.prepare(`SELECT id,name,description,icon,position,
     visible,parent_id,image_name FROM catalog_categories
@@ -2642,7 +2738,7 @@ async function stagingAdminCategorySave(
   request: Request,
   db: D1Database,
 ): Promise<Response> {
-  const admin = await stagingAdminRequired(request, db);
+  const admin = await stagingAdminRequired(request, db, "products_manage");
   if (admin instanceof Response) return admin;
   const data = await readJson(request);
   if (data.image_base64 !== undefined) {
@@ -2739,7 +2835,7 @@ async function stagingAdminCategoryDelete(
   request: Request,
   db: D1Database,
 ): Promise<Response> {
-  const admin = await stagingAdminRequired(request, db);
+  const admin = await stagingAdminRequired(request, db, "products_manage");
   if (admin instanceof Response) return admin;
   const data = await readJson(request);
   const id = Number(data.id);
@@ -3163,7 +3259,7 @@ async function stagingStoreChangeAction(
   db: D1Database,
   action: "review" | "withdraw",
 ): Promise<Response> {
-  const admin = action === "review" ? await stagingAdminRequired(request, db) : null;
+  const admin = action === "review" ? await stagingAdminRequired(request, db, "store_review") : null;
   if (admin instanceof Response) return admin;
   const seller = action === "withdraw" ? await stagingSellerRequired(request, db) : null;
   if (seller instanceof Response) return seller;
@@ -5686,6 +5782,7 @@ async function stagingLogin(
   request: Request,
   db: D1Database,
   expectedRole?: "customer" | "seller" | "admin" | "employee",
+  mfaKey?: string,
 ): Promise<Response> {
   const data = await readJson(request);
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase().slice(0, 254) : "";
@@ -5739,7 +5836,7 @@ async function stagingLogin(
       .first<{ enabled: number }>();
     if (
       factor?.enabled === 1 &&
-      !(await verifyStagingAdminCode(db, credential.user_id, data.otp))
+      !(await verifyStagingAdminCode(db, credential.user_id, data.otp, false, mfaKey))
     ) {
       return jsonResponse(request, 401, {
         error: "Authenticator or recovery code required",
@@ -7062,7 +7159,7 @@ const worker = {
     if (url.pathname.startsWith("/api/admin-mfa/")) {
       if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
       try {
-        return await stagingAdminMfa(request, env.CATALOG);
+        return await stagingAdminMfa(request, env.CATALOG, env.ADMIN_MFA_KEY);
       } catch (error) {
         if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
         console.error("Staging admin MFA failed", error);
@@ -7073,7 +7170,7 @@ const worker = {
     if (url.pathname === "/api/staging/login") {
       if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
       try {
-        return await stagingLogin(request, env.CATALOG, "customer");
+        return await stagingLogin(request, env.CATALOG, "customer", env.ADMIN_MFA_KEY);
       } catch (error) {
         if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
         console.error("Staging login failed", error);
@@ -7084,7 +7181,7 @@ const worker = {
     if (url.pathname === "/api/signin") {
       if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
       try {
-        return await stagingLogin(request, env.CATALOG, "customer");
+        return await stagingLogin(request, env.CATALOG, "customer", env.ADMIN_MFA_KEY);
       } catch (error) {
         if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
         console.error("Customer sign-in failed", error);
@@ -7106,7 +7203,7 @@ const worker = {
     if (url.pathname === "/api/seller-signin") {
       if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
       try {
-        return await stagingLogin(request, env.CATALOG, "seller");
+        return await stagingLogin(request, env.CATALOG, "seller", env.ADMIN_MFA_KEY);
       } catch (error) {
         if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
         console.error("Seller sign-in failed", error);
@@ -7117,7 +7214,7 @@ const worker = {
     if (url.pathname === "/api/admin-signin") {
       if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
       try {
-        return await stagingLogin(request, env.CATALOG, "admin");
+        return await stagingLogin(request, env.CATALOG, "admin", env.ADMIN_MFA_KEY);
       } catch (error) {
         if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
         console.error("Staging admin sign-in failed", error);
@@ -7128,7 +7225,7 @@ const worker = {
     if (url.pathname === "/api/employee-signin") {
       if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
       try {
-        return await stagingLogin(request, env.CATALOG, "employee");
+        return await stagingLogin(request, env.CATALOG, "employee", env.ADMIN_MFA_KEY);
       } catch (error) {
         if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
         console.error("Employee sign-in failed", error);
@@ -7344,7 +7441,7 @@ const worker = {
         return jsonResponse(request, 405, { error: "Use GET" });
       }
       try {
-        const user = await stagingAdminRequired(request, env.CATALOG);
+        const user = await stagingAdminRequired(request, env.CATALOG, "sellers_read");
         if (user instanceof Response) return user;
         const applications = await env.CATALOG.prepare(`SELECT a.id,a.user_id,a.shop,
           a.phone,a.category,a.about,a.status,a.submitted_at,a.reviewed_at,
@@ -7519,7 +7616,7 @@ const worker = {
     if (url.pathname === "/api/admin/review") {
       if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
       try {
-        const user = await stagingAdminRequired(request, env.CATALOG);
+        const user = await stagingAdminRequired(request, env.CATALOG, "sellers_manage");
         if (user instanceof Response) return user;
         const data = await readJson(request);
         const applicationId = Number(data.application_id);

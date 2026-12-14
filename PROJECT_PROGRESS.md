@@ -2,6 +2,18 @@
 
 Last updated: 2026-12-14
 
+## Cloudflare migration hardening — IMPLEMENTED — 2026-12-14
+
+- Added employee permission enforcement for product, seller, support and
+  finance operations, preserving primary-admin ownership of team management.
+- Added optional AES-GCM envelope encryption for admin TOTP secrets; plain
+  secrets remain a migration fallback until `ADMIN_MFA_KEY` is configured.
+- Added a separate production Wrangler template, an explicit production deploy
+  guard, a demo-catalog removal SQL script and catalog reconciliation tooling.
+- R2, payment, courier, email/SMS and real account/catalog import require
+  separate credentials or owner-approved providers and remain blocked.
+- Verification: Cloudflare tests pass 47/47 and TypeScript typecheck passes.
+
 ## Cloudflare staging live deployment — DEPLOYED — 2026-12-14
 
 - Deployed the reviewed Worker and static assets to the safe staging hostname

@@ -10,7 +10,11 @@
     "d1:migrate:local": "wrangler d1 migrations apply CATALOG --local",
     "catalog:export": "node tools/export_catalog.mjs",
     "catalog:sql": "node tools/catalog_to_sql.mjs",
-    "catalog:media-copy": "node tools/copy_public_media.mjs"
+    "catalog:media-copy": "node tools/copy_public_media.mjs",
+    "catalog:reconcile": "node tools/reconcile_catalog.mjs",
+    "deploy:production": "node tools/guard_production_deploy.mjs",
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "deploy:dry-run:production": "wrangler deploy --dry-run --config wrangler.production.jsonc"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261210.1",
