@@ -1,6 +1,114 @@
 # BongoraBD Project Progress
 
-Last updated: 2026-12-13
+Last updated: 2026-12-14
+
+## Cloudflare customer signup slice — COMPLETED — 2026-12-14
+
+- Added staging-only `POST /api/signup` with input validation, 15-minute
+  hashed-email/IP rate limiting, Python-compatible PBKDF2-SHA256 hashes and
+  atomic customer/credential insertion. Duplicate email responses do not reveal
+  account existence and do not leave orphan rows.
+- Routed the public signup asset through the Worker with no-store/noindex
+  headers and adjusted its preview notice and network-error message.
+- `npm test` passed 36/36 tests and typecheck passed. A temporary isolated
+  `workerd` D1 runtime verified signup returns 201 and the new account can sign
+  in with 200; the temporary database was removed afterward.
+
+## Cloudflare seller application submission — COMPLETED — 2026-12-14
+
+- Added migration `0021_staging_seller_applications.sql` and staging-only
+  `POST /api/seller-register`. Seller credentials and pending application data
+  are written atomically; duplicate emails stay generic and new applicants
+  remain `seller_pending` pending marketplace review.
+- Routed the public application form through the Worker with no-store/noindex
+  headers and a staging-only data warning. Set Static Assets HTML handling to
+  `none` so existing `.html` paths are served instead of redirected to
+  unhandled extensionless paths.
+- Applied migration 0021 to the remote staging D1; Wrangler reports no pending
+  migrations. Local `workerd` returned 201 for an application and 200 for the
+  application page with the expected private caching and noindex headers.
+- `npm test` passed 37/37, typecheck passed, and Wrangler dry-run bundled.
+  At that milestone, seller sign-in, application review/approval and seller
+  dashboards remained incomplete; no production route or data was changed.
+
+## Cloudflare pending seller access — IMPLEMENTED — 2026-12-14
+
+- Added seller sign-in for seller and pending-seller roles, an authenticated
+  `/api/seller-status` response, and private/no-store access to the existing
+  pending application status page. Customer credentials are rejected by the
+  seller sign-in route.
+- Added tests for pending status retrieval, role isolation, page protection,
+  and seller sign-in page caching. Application review/approval and seller
+  dashboards remain blocked on their respective admin/seller workflows.
+- Verification after this slice: `npm test` passed 37/37, typecheck passed,
+  Wrangler deployment dry-run bundled successfully (231.22 KiB / 45.24 KiB
+  gzip), and `git diff --check` passed. No Worker deployment or data import
+  was performed.
+
+## Cloudflare staging checkout reliability — COMPLETED — 2026-12-14
+
+- Added migration `0012_atomic_staging_checkout.sql` with a transactional order
+  sequence and database guards for current public product/variant price,
+  availability, stock, coupon state and per-customer coupon limits.
+- Checkout now writes the order, order items, stock changes, idempotency key and
+  coupon redemption in one D1 batch. Replayed idempotency keys are checked
+  before quoting, so a valid retry still succeeds after its coupon is redeemed.
+- Customer order history is now restricted to customer sessions; seller/admin
+  workflows remain explicitly unavailable instead of returning empty results.
+- Staging status requires migrations 0010-0021 and labels
+  finance/private-media tables as schema-only rather than implying those
+  workflows are implemented.
+- Staging password verification recognizes the existing Python
+  `pbkdf2_sha256$600000$...` format. This enables a later controlled account
+  migration; no local account/password data has been exported or imported.
+- Added `/api/signin`, `/api/signout`, and `/api/me` with customer-only
+  sign-in role checking and the existing frontend response shape. At this
+  milestone, signup and seller application submission were still pending; both
+  were later ported in the completed slices above. Recovery, seller/admin
+  authentication and MFA remain pending. Customer profile data is available
+  through the staging profile API.
+- Added a 15-minute, five-attempt D1 sign-in limiter keyed by one-way hashes of
+  normalized email and Cloudflare client IP; raw addresses are not stored.
+- Added customer-owned profile read/update endpoints for name, phone, address
+  and delivery zone, matching the existing checkout/profile request contract.
+- Added customer-owned order listing and item status-history endpoints.
+  Cancellable COD items restore product/variant stock once, record the status
+  event and recalculate shipping/discount/total in database triggers.
+- Added customer-owned wishlist list/status/save endpoints matching the
+  existing frontend contract and active-store/public-product boundaries.
+- Added customer-only in-site notification feeds, product alert watches,
+  explicit consent history and owner-scoped read state. Email/SMS delivery and
+  flash-discount pricing are not migrated.
+- Added the customer profile read model and up-to-20-address CRUD APIs; one
+  default address is maintained and synced to checkout delivery details.
+- Added customer review create/update/delete with delivered-order verification
+  and owner-only removal.
+- Added a Workers Static Assets binding for customer sign-in/signup/cart/order/
+  profile/wishlist/notification pages and the seller application form. Private
+  customer pages require an active customer session; seller/admin dashboard
+  pages remain unserved.
+- `npm.cmd test` passed 34/34 tests at this milestone, including legacy hash verification,
+  sign-in throttling, transactional rollback, idempotency, coupon limits,
+  wishlist/notification ownership and role isolation. Typecheck passed and the
+  Wrangler dry-run bundled without upload.
+- After installing the Microsoft VC++ x64 runtime and restarting Windows,
+  `npm run d1:migrate:local` applied the local D1 migrations successfully.
+  `wrangler dev --local` started, and `/healthz` returned HTTP 200.
+- Wrangler browser login completed and `wrangler whoami` verified
+  authentication. Initial read-only inventory found no staging D1 and reported
+  R2 disabled. After owner approval, created the empty
+  `bongora-catalog-staging` D1 database in APAC and updated the Wrangler binding.
+  Local D1 migrations succeeded again with the real binding, and Wrangler
+  `deploy --dry-run` bundled successfully. After separate approval, remote D1
+  migrations were applied; `wrangler d1 migrations list CATALOG --remote`
+  confirmed there are no migrations left to apply.
+- R2 setup is paused: Cloudflare requires a subscription with usage-based
+  charges above free limits and possible payment preauthorization. The owner
+  declined that subscription, so no R2 subscription or bucket was created.
+- No production data, DNS or Worker deployment has been changed.
+- Production readiness remains unverified.
+- This is a staging reliability milestone, not production readiness. No live
+  D1/R2 data, DNS or Worker deployment was changed.
 
 ## ব্র্যান্ড নাম পরিবর্তন — COMPLETED — 2026-12-13
 
@@ -15,21 +123,43 @@ Last updated: 2026-12-13
 
 - **Cloudflare staging migration:** read-only catalog এবং staging foundation
   কার্যত সম্পন্ন। Identity/session, cart/order এবং finance/private-media
-  D1 projection schema যোগ হয়েছে, তবে live credentials, credential port ও
-  checkout write implementation সম্পন্ন হয়নি।
+  D1 projection schema যোগ হয়েছে। Staging COD checkout atomicity সম্পন্ন;
+  live credential validation, identity/role parity এবং operational rehearsal
+  এখনও বাকি।
 - **Frontend gate:** সম্পন্ন।
 - **Backend/API staging:** read-only catalog, storefront, review, facets,
   product SEO metadata ও allowlisted public media route তৈরি ও পরীক্ষিত।
+- **Customer session APIs:** customer-only sign-in, signout, session lookup এবং
+  Python-এর 600,000-round PBKDF2 hash verification আছে; account import, signup,
+  recovery ও MFA এখনও নেই। Profile and delivery-contact update is available;
+  sign-in attempts use hash-only D1 rate limiting.
+- **Customer COD orders:** order list, item status history and cancellable
+  placed/processing items are available in staging; returns/refunds and courier
+  integrations remain unavailable.
+- **Customer wishlist:** staging list/status/save endpoints preserve customer
+  ownership and only expose approved products from active stores.
+- **Customer notifications:** staging in-site order/price/stock updates and
+  preference/watch APIs are customer-scoped; external delivery is unavailable.
+- **Customer address book:** up to 20 customer-owned addresses, one default,
+  and checkout profile synchronization are available in staging.
+- **Customer reviews:** verified-delivery review submission and customer-owned
+  edits/removal are available in staging; admin moderation is not.
 - **Transaction projection:** 0010 migration-এ users, sessions, reauth, carts,
   COD orders, request keys, financial entries, payouts, approvals এবং private
   media metadata schema যোগ হয়েছে।
 - **Staging transaction code:** 0011 migration-এ credentials/coupon schema এবং
   staging login, cookie session, cart, quote, COD checkout ও idempotent order
-  routes যোগ হয়েছে। Checkout write routes staging-only এবং live providers/data
-  ব্যবহার করে না।
+  routes যোগ হয়েছে। 0012 migration D1 batch-এ order, stock, request key এবং
+  coupon redemption atomic করে। Checkout write routes staging-only এবং live
+  providers/data ব্যবহার করে না।
 - **এখনো বাকি:** অনুমোদিত staging data import/তুলনা, live D1/R2 credential
-  rehearsal, rollback rehearsal এবং production cutover।
-- **Live অবস্থা:** কোনো production deploy, DNS পরিবর্তন বা data import করা হয়নি।
+  rehearsal, signup/recovery, seller/admin API parity,
+  rollback rehearsal এবং production cutover।
+- **Live অবস্থা:** কোনো production deploy, DNS পরিবর্তন বা data import করা হয়নি.
+  Owner 2026-12-14-এ production cutover অনুমোদন করেছেন; readiness gates এখনও
+  পূরণ হয়নি।
+- Staging config থেকে live-domain route সরানো হয়েছে; production route/resource
+  configuration আলাদা readiness gate-এ যোগ হবে।
 
 ### Staging transaction projection — 2026-12-14
 
@@ -184,13 +314,15 @@ Last updated: 2026-12-13
   PowerShell CLR paging errors.
 - `git diff --check` passed; Git emitted only existing LF/CRLF normalization
   warnings for unrelated modified files.
-- Cloudflare's local `workerd` runtime could not start on this Windows host:
-  attempts failed with an access violation/stack overflow and WebAssembly
-  memory exhaustion. The substitute test suite does not certify `workerd`.
+- Earlier attempts to start Cloudflare's local `workerd` runtime failed with an
+  access violation/stack overflow and WebAssembly memory exhaustion. After the
+  VC++ runtime installation and Windows restart, local D1 migrations and
+  `wrangler dev --local` succeeded on 2026-12-14.
 - No local product/customer data was imported; D1 contains a fresh catalog
   projection only.
-- The test suite verifies local SQLite SQL behavior but does not certify the
-  Cloudflare `workerd` runtime, which still fails to start on this Windows host.
+- The test suite verifies local SQLite SQL behavior but does not certify a
+  Cloudflare account or remote D1/R2 behavior. The local `workerd` runtime has
+  since been verified with `wrangler dev --local`.
 - No local media was copied, no R2 object uploaded, and no catalog data imported.
 - No local catalog export was run, no data was imported into D1, and no
   production resource, DNS route or deployment was changed.

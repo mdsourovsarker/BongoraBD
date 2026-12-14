@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bongora-catalog-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-12",
+  "workers_dev": false,
+  "assets": {
+    "directory": "../frontend",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "CATALOG",
+      "database_name": "bongora-catalog-staging",
+      "database_id": "c60f9715-0766-492d-ae39-6a18dfca3ce4",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

@@ -5,9 +5,9 @@
 - Audit approved: 2026-12-12
 - Phase 1 frontend gate: COMPLETED
 - Phase 2 migration: IN PROGRESS
-- Production deployment: NOT AUTHORIZED
-- Live DNS or Cloudflare account changes: NOT AUTHORIZED
-- Database mutation: NOT AUTHORIZED
+- Production cutover: AUTHORIZED by owner on 2026-12-14; NOT EXECUTED
+- Live DNS/Cloudflare resource changes: authorized but gated; none performed
+- Production data migration: authorized but gated; no data has been written
 
 ## Published Free-Plan Limits Checked 2026-12-12
 
@@ -136,7 +136,8 @@ definitions and private-media controls.
 2. Compare baseline and staging response sets.
 3. Rehearse rollback.
 4. Do not alter production DNS or live data.
-5. Obtain separate explicit authorization for any production cutover.
+5. Confirm the explicit owner authorization for production cutover (received
+   2026-12-14); authorization does not waive the migration stop conditions.
 
 ## Migration Stop Conditions
 
@@ -152,7 +153,7 @@ Stop and report rather than continue if:
 ## Implemented local foundation
 
 The `cloudflare/` folder now contains a separate Worker package, Wrangler
-configuration with `workers_dev` disabled, D1 catalog projection migrations,
+configuration with `workers_dev` disabled and no production route, D1 catalog projection migrations,
 and read-only `/api/products`, `/api/product`, `/api/categories`,
 `/api/catalog/facets`, `/api/catalog/search`, `/api/business/storefront`,
 `/api/product/metadata`, `/api/reviews`, `/p/{id}/{slug}` and `/healthz`
@@ -189,8 +190,94 @@ without exposing credentials or live-cutover information. Checkout and mutation
 routes are implemented only behind staging credentials and remain unavailable
 for live checkout, live providers or production data.
 
-The endpoint tests execute the real handler and migration against Node's
+Migration `0012_atomic_staging_checkout.sql` adds the staging order sequence and
+database triggers that validate current product/variant status, price and stock
+and enforce coupon eligibility/redemption limits. The Worker now batches order
+creation, item snapshots, stock changes, request-key insertion and coupon
+redemption atomically. Idempotent retries are resolved before quote validation,
+and order history is customer-only until seller/admin workflows are migrated.
+The staging status endpoint requires migrations 0010-0020 and distinguishes
+schema-only finance/private-media work from implemented APIs. The local suite
+passes 34/34 tests and typecheck passes. After installing the Microsoft VC++
+x64 runtime and restarting Windows, local D1 migrations applied successfully;
+`wrangler dev --local` started and `/healthz` returned HTTP 200. These checks do
+not validate remote D1/R2 or production. Wrangler browser login is now
+authenticated (`wrangler whoami` succeeded). Initial read-only inventory found
+no configured staging D1 and R2 was not enabled. After owner approval, the
+empty `bongora-catalog-staging` D1 database was created in APAC and the
+Wrangler binding was updated. Local migrations and a Wrangler dry-run passed
+with that binding. After separate approval, remote D1 migrations were applied;
+`wrangler d1 migrations list CATALOG --remote` reports no migrations to apply.
+No production data has been written. R2 setup is paused because Cloudflare
+requires a subscription accepting usage-based charges beyond free limits and
+possible payment preauthorization; the owner declined this subscription, so no
+R2 subscription or bucket was created. Existing SQLite user credentials have
+not been exported or imported.
+
+Migration `0013_customer_session_api.sql` adds the customer display name field.
+The Worker supports customer-only `/api/signup`, `/api/signin`, `/api/signout`
+and `/api/me` contract routes in the staging package and verifies/creates the
+legacy Python PBKDF2 hash format. Signup is rate-limited and duplicate-email
+responses are generic. Account recovery, MFA, seller/admin authentication and
+account projection/import remain incomplete.
+
+Migration `0014_staging_auth_limits.sql` adds a 15-minute, five-attempt staging
+sign-in limiter keyed by SHA-256 email and Cloudflare client-IP subjects. Raw
+email addresses and IP addresses are not stored in the limiter.
+
+Migration `0015_staging_customer_profile.sql` adds customer-owned profile and
+delivery fields. The Worker exposes validated `GET`/`POST /api/customer/profile`
+routes for checkout prefill and profile updates; these are staging APIs only.
+
+Migration `0016_staging_order_history_and_cancel.sql` adds item history and
+tracking fields. Customer order listing/history is ownership-scoped; item
+cancellation restores stock and recalculates order totals through database
+triggers; repeated cancellation is rejected without restoring stock again.
+Migration `0017_staging_customer_wishlist.sql` adds the customer-owned wishlist
+table and the existing status/list/save API contracts, restricted to products
+that are currently public in an active store. Refunds, returns and courier
+workflows remain unavailable.
+
+Migration `0018_staging_customer_notifications.sql` adds customer-only in-site
+notifications, read state, product watches, and auditable notification
+preferences. Feed generation evaluates recent order items and watched-product
+price/stock on read. External email/SMS delivery and scheduled flash-discount
+pricing are not included in the staging projection.
+
+Migration `0019_staging_customer_addresses.sql` adds the customer address book
+with a 20-address limit and single-default constraint. The profile read model
+and address save/delete routes are customer-owned; changing or deleting a
+default synchronizes the checkout delivery profile without changing existing
+order snapshots.
+
+Migration `0020_staging_verified_customer_reviews.sql` associates customer
+reviews with staging identities while preserving imported public-review rows.
+Customer submissions require a delivered purchase, edits keep one review per
+author/target, and removal is author-scoped. Seller/admin moderation remains
+unavailable until those role workflows are migrated.
+
+Migration `0021_staging_seller_applications.sql` adds the seller application
+projection. `POST /api/seller-register` creates the `seller_pending` identity
+and application atomically, preserves the Python validation/response contract,
+and does not activate a store. `POST /api/seller-signin` supports seller and
+pending-seller accounts; `GET /api/seller-status` returns the signed-in
+applicant's review state. Review/approval, admin workflows and seller
+dashboards remain unavailable. The migration is applied to the empty staging
+D1.
+
+The Worker Static Assets binding includes the existing frontend directory, but
+only the customer sign-in/signup/cart/order/profile/wishlist/notification pages,
+the public seller application page and static resources are routed from this
+Worker. Private customer pages require an active customer session, and the
+seller application status page requires a seller session; private pages are
+marked private/no-store/noindex. Seller/admin dashboard pages are intentionally
+not served until their APIs and authorization are migrated. Static Assets use
+`html_handling: none` to preserve the app's existing `.html` URLs.
+
+The endpoint tests execute the real handler and migrations against Node's
 in-memory SQLite engine. This validates SQL and response behavior locally, but
-is not a substitute for Cloudflare's `workerd` runtime or an account-level D1
-test. The `workerd` test runtime failed to initialize in this Windows host due
-to a runtime access violation and memory exhaustion.
+is not a substitute for account-level D1 testing. The Windows `workerd` runtime
+is now available after the VC++ x64 runtime installation and restart; local
+D1 migrations, signup/seller registration routes and static page handling have
+been verified. The remote staging schema is migrated, but no production data or
+deployment has been tested.

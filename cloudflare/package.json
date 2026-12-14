@@ -1,0 +1,24 @@
+{
+  "name": "bongora-cloudflare-staging",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "test": "node --experimental-strip-types --test",
+    "typecheck": "node --max-old-space-size=192 ./node_modules/typescript/bin/tsc --noEmit --pretty false",
+    "types": "wrangler types",
+    "d1:migrate:local": "wrangler d1 migrations apply CATALOG --local",
+    "catalog:export": "node tools/export_catalog.mjs",
+    "catalog:sql": "node tools/catalog_to_sql.mjs",
+    "catalog:media-copy": "node tools/copy_public_media.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261210.1",
+    "typescript": "5.9.3",
+    "wrangler": "4.173.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261208.1": true
+  }
+}

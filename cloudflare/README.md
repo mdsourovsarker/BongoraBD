@@ -1,0 +1,213 @@
+# BongoraBD Cloudflare Staging Worker
+
+This package is the TypeScript/Workers migration target. Legacy Python files
+remain in the repository only as a read-only behavior/data baseline and are not
+used by the live Cloudflare package. The package does not contain production
+bindings or credentials.
+
+## Local setup
+
+Requires Node.js 24 and npm. The tests use Node's built-in SQLite engine and
+TypeScript type stripping; Node 24.24.0 was used for current local verification.
+
+```powershell
+Set-Location cloudflare
+npm ci
+npm run typecheck
+npm test
+```
+
+Tests execute the actual TypeScript handler using an in-memory SQLite adapter
+and apply the same SQL migration. They do not connect to a Cloudflare account
+and do not certify `workerd` runtime behavior.
+The information-page content is imported from the repository's
+`backend/info-content.json`, which remains the shared source of truth for its
+four supported languages.
+
+## Local Worker
+
+```powershell
+Set-Location cloudflare
+npm run d1:migrate:local
+npm run dev
+```
+
+The local D1 database remains empty until an owner intentionally runs the
+documented local import. Do not import `backend/bongora.sqlite3` directly.
+Remote migrations must target the owner-approved staging database; never run
+them against production without an explicit production migration procedure.
+On Windows, ensure the Microsoft VC++ x64 runtime is installed and restart if it
+was just installed. Local migrations and `wrangler dev --local` were verified
+after that restart; the remote staging schema is migrated, but no production
+data or deployment has been tested.
+
+## Implemented endpoints
+
+- Worker Static Assets serves customer sign-in/signup, cart, orders, profile,
+  wishlist and notifications pages, plus the public seller application page and
+  required static files.
+  Private pages require an active customer session; seller/admin pages are
+  dashboards are intentionally not served. Existing `.html` paths are retained.
+- `GET`/`HEAD /healthz`: Worker liveness only; it does not claim D1 readiness.
+- `GET`/`HEAD /api/products`: at most 1,000 approved products from active stores.
+- `GET`/`HEAD /api/product?id={id}`: one approved product, or `null` when not
+  publicly available. Includes public image and active variant details.
+- `GET`/`HEAD /api/product/metadata?id={id}`: approved product canonical path,
+  SEO title/description, Open Graph fields and Product JSON-LD data.
+- `GET`/`HEAD /p/{id}/{slug}`: server-rendered, read-only product page for the
+  canonical slug; known historical slugs return a `301` to the canonical path.
+- `GET`/`HEAD /` and `/index.html`: Bengali server-rendered homepage with
+  visible categories and approved products.
+- `GET`/`HEAD /info.html?topic={topic}`: public help, FAQ and policy pages from
+  the existing four-language source; FAQ pages include `FAQPage` structured data.
+- `GET`/`HEAD /service-center.html`: public self-help links. The private support
+  inbox and message submission remain disabled in the read-only staging preview.
+- `GET`/`HEAD /journal.html` and `/journal/{id}/{slug}`: paginated public article
+  index and server-rendered published article pages; known historical slugs
+  redirect to their canonical URL.
+- `GET`/`HEAD /robots.txt`: blocks API crawling and advertises the sitemap.
+- Unknown browser page routes return branded HTML `404` responses; unknown API
+  routes and asset paths retain JSON or plain 404 behavior.
+- `GET`/`HEAD /sitemap.xml`: canonical public pages/categories and approved
+  products, or a sitemap index when product URLs need pagination.
+- `GET`/`HEAD /sitemap-pages.xml` and `/sitemap-products.xml?page={page}`:
+  page and bounded 1,000-product sitemap documents.
+- `GET`/`HEAD /sitemap-journal.xml?page={page}`: bounded 1,000-article sitemap
+  documents, included in the sitemap index when public articles exist.
+- `GET`/`HEAD /products.html`: responsive public product listing with GET-based
+  search, price, category, brand, colour, size, stock, sort and pagination.
+- `GET`/`HEAD /category.html`: category discovery and category-filtered listing.
+- `GET`/`HEAD /store.html?id={id}`: active seller storefront, searchable public
+  products, category links and public review summary/details.
+- `GET`/`HEAD /api/categories`: visible categories with hidden-parent descendants
+  excluded.
+- `GET`/`HEAD /api/catalog/facets`: up to 100 public brands, colours and sizes
+  from approved products and active variants.
+- `GET`/`HEAD /api/catalog/search`: bounded text, category, price, brand, variant,
+  stock, sort and pagination filters.
+- `GET`/`HEAD /api/business/storefront?id={id}`: active seller storefront, public
+  approved products, categories, pagination, bounded search/sort and public
+  seller reviews.
+- `GET`/`HEAD /api/reviews?id={id}&type={product|seller}`: public reviews for
+  an approved product or active seller. Anonymous callers cannot delete reviews.
+- `POST /api/staging/login` and `/api/staging/logout`: staging-only customer
+  session endpoints. Login verifies both the staging PBKDF2 format and the
+  existing Python `pbkdf2_sha256` format; this does not mean local accounts have
+  been exported or imported.
+- `POST /api/signup`: customer-only account creation with legacy-compatible
+  PBKDF2 hashing, generic duplicate-email responses and hashed-subject rate
+  limiting. Accounts are not automatically signed in.
+- `POST /api/seller-register`: creates a `seller_pending` staging account and
+  pending seller application atomically. `POST /api/seller-signin` accepts
+  seller and pending-seller accounts; `GET /api/seller-status` returns the
+  signed-in applicant's review status. Review/approval and seller dashboards
+  are not implemented yet.
+- `POST /api/signin` and `/api/signout`, plus `GET /api/me`: customer session
+  endpoints matching the existing frontend contract. Account recovery, MFA,
+  admin sign-in, application review and role-specific dashboards are not
+  migrated yet.
+  Sign-in attempts are limited by hashed email and Cloudflare
+  client IP subjects; raw addresses are not stored in the limiter.
+- `GET`/`POST /api/customer/cart`, `POST /api/cart/quote`, and
+  `POST /api/orders/place`: staging-only customer cart and COD checkout.
+  Order, item, stock, idempotency and coupon-redemption writes use one D1 batch;
+  coupon redemption limits and current product/variant prices are checked in
+  the database.
+- `GET`/`POST /api/customer/profile`: customer-owned name and delivery-contact
+  details used by the checkout form.
+- `GET /api/experience/profile`, `POST /api/experience/address` and
+  `POST /api/experience/address-delete`: customer-owned profile read model and
+  address book, capped at 20 entries with one checkout-synchronized default.
+- `POST /api/reviews/save` and `/api/reviews/delete`: customer-only verified
+  purchase reviews, requiring a delivered item; authors can update or remove
+  their own review. Admin moderation is not yet migrated.
+- `GET /api/orders`: customer-owned staging order list with item status,
+  pricing and tracking fields.
+- `GET /api/orders/history?item_id={id}` and
+  `POST /api/orders/cancel`: customer-owned item status history and
+  cancellable COD-item handling. Cancellation atomically changes status,
+  restores stock and recalculates the order total. Refund/return workflows and
+  live courier tracking are not migrated.
+- `GET /api/wishlist` and `GET /api/wishlist/status?ids={id,...}`, plus
+  `POST /api/wishlist/save`: customer-owned wishlist reads and idempotent save
+  state updates matching the existing frontend contract. Only approved products
+  from active stores can be saved or listed.
+- `GET /api/notifications`, plus `POST /api/notifications/preferences`,
+  `/api/notifications/watch` and `/api/notifications/read`: customer-only
+  in-site order/price/stock updates, explicit preference history and
+  ownership-scoped read state. Email/SMS delivery and scheduled flash-discount
+  pricing are not implemented.
+- `GET /api/staging/status`: reports required staging migrations and explicitly
+  labels finance/private-media as schema-only.
+
+All other writes and routes are unavailable. The staging mutations do not use
+live providers or production data. The response fields follow the existing
+public catalog API. Amounts remain integer paisa.
+The metadata API returns canonical and image paths; the product page resolves
+its canonical URL against the request origin. Promotion pricing is not included.
+Product images are served only when a public R2 bucket binding is configured;
+otherwise a clear placeholder is shown. Public pages remain read-only; the COD
+checkout routes are isolated to the staging projection and are not live purchase
+functionality.
+
+## Data projection and local import preparation
+
+The local D1 schema uses `catalog_products` and `catalog_stores` rather than
+reusing production table names. The local exporter/import-preparation tools map
+legacy seller account suspension to `catalog_stores.active`, preserve IDs and
+public fields, map categories, product images/alts, discovery brands/current
+and historical slugs, SEO templates/overrides, active variants and public
+reviews, and never write back into the existing SQLite database.
+`tools/export_catalog.py` opens the legacy SQLite database read-only
+and emits public catalog/storefront fields; `tools/catalog_to_sql.py` converts
+that JSON stream into ID-based upserts for the local D1 schema. This prepares an
+import file but does not execute it, clear stale records, or touch a remote
+database. Review generated SQL and use a fresh, disposable local D1 database
+before importing. A partially completed import can be rerun safely, but later
+source deletions require a fresh projection or a separately reviewed cleanup.
+The media manifest contains names/content types only, not image bytes.
+Published journal articles and historical article slugs are included in the
+read-only catalog export and local SQL preparation. Hidden articles are excluded.
+The local projection does not remove stale article rows; use a fresh, disposable
+local D1 database for an import, as with the rest of the catalog projection.
+
+From `cloudflare/`, prepare and apply only to the local D1 database:
+
+```powershell
+npm.cmd run catalog:export -- --output .\catalog-export.json
+npm.cmd run catalog:sql -- --input .\catalog-export.json --output .\catalog-import.sql
+npm.cmd exec wrangler d1 execute CATALOG --local --file .\catalog-import.sql
+```
+
+The export command is read-only, but the second command changes local D1 data.
+Keep the generated SQL out of version control; the import is not part of routine
+tests and has not been run as part of this migration work.
+
+After reviewing the generated manifest and if the matching R2 object keys have
+already been uploaded to a disposable bucket, configure the `PUBLIC_MEDIA` R2
+binding in a local-only Wrangler config. R2 bindings cannot be set in a vars
+file. Then copy only listed public images:
+
+```powershell
+npm.cmd run catalog:media-copy -- --catalog-json .\catalog-export.json --output-dir .\public-media
+```
+
+This tool copies files locally only; it performs no R2 upload. The local copies
+must then be reviewed and uploaded separately to the disposable bucket before
+the binding can serve them. Do not copy `backend/uploads/` wholesale. Do not
+configure production R2 credentials or run this against a live bucket without
+separate approval.
+
+## Deployment safety
+
+`workers_dev` is disabled and the staging config has no production route. Its
+D1 ID is still a placeholder, and it has no R2 binding or production secrets.
+Do not run `wrangler deploy` until a separate production config has verified
+account resources, migrations, data comparison and rollback controls. A
+dry-run only bundles code; it does not validate account resources or production
+behavior.
+
+The owner authorized production cutover on 2026-12-14. No live deployment, DNS
+change, D1/R2 operation or production data import has been performed. The
+authorization does not bypass the migration stop conditions or feature-parity
+and rollback gates.

@@ -1,4 +1,4 @@
-/* Bongora v0.4: requests to the local Python server, not a production API. */
+/* BongoraBD account forms use the configured same-origin API. */
 const forms = document.querySelectorAll("form[data-demo]");
 forms.forEach((form) =>
   form.addEventListener("submit", async (event) => {
@@ -88,8 +88,7 @@ forms.forEach((form) =>
           msg.textContent += " Seller Sign In দিয়ে Status দেখতে পারবেন।";
       }
     } catch {
-      msg.textContent =
-        "সার্ভারের সাথে যোগাযোগ হয়নি। README অনুযায়ী Python সার্ভার চালু করুন।";
+      msg.textContent = "সার্ভারের সাথে যোগাযোগ হয়নি। কিছুক্ষণ পরে আবার চেষ্টা করুন।";
     } finally {
       button.disabled = false;
     }

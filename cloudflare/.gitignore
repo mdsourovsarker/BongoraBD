@@ -1,0 +1,9 @@
+.wrangler/
+worker-configuration.d.ts
+.dev.vars
+.env
+.env.*
+!.env.example
+catalog-import.sql
+catalog-export.json
+public-media/

@@ -3,12 +3,15 @@ import infoContent from "../../backend/info-content.json" with { type: "json" };
 interface Env {
   CATALOG: D1Database;
   PUBLIC_MEDIA?: R2Bucket;
+  ASSETS?: Fetcher;
 }
 
 interface StagingUser {
   id: number;
   role: "customer" | "seller" | "seller_pending" | "admin" | "employee";
   active: number;
+  fullname: string;
+  email: string;
 }
 
 interface CatalogProduct {
@@ -249,20 +252,22 @@ async function makeStagingPassword(password: string): Promise<string> {
     ["deriveBits"],
   );
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 100_000 },
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 600_000 },
     key,
     256,
   );
   const hex = (bytes: Uint8Array) =>
     Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `staging_pbkdf2$100000$${hex(salt)}$${hex(new Uint8Array(bits))}`;
+  return `pbkdf2_sha256$600000$${hex(salt)}$${hex(new Uint8Array(bits))}`;
 }
 
 async function verifyStagingPassword(password: string, stored: string): Promise<boolean> {
   const parts = stored.split("$");
-  if (parts.length !== 4 || parts[0] !== "staging_pbkdf2") return false;
+  if (parts.length !== 4 || !["staging_pbkdf2", "pbkdf2_sha256"].includes(parts[0])) {
+    return false;
+  }
   const iterations = Number(parts[1]);
-  if (!Number.isSafeInteger(iterations) || iterations < 1_000 || iterations > 1_000_000) return false;
+  if (!Number.isSafeInteger(iterations) || iterations < 1 || iterations > 2_000_000) return false;
   const salt = Uint8Array.from(parts[2].match(/.{2}/g)?.map((byte) => Number.parseInt(byte, 16)) ?? []);
   const expected = parts[3];
   if (salt.length !== 16 || !/^[a-f0-9]{64}$/.test(expected)) return false;
@@ -282,6 +287,41 @@ async function verifyStagingPassword(password: string, stored: string): Promise<
   return actual === expected;
 }
 
+async function stagingAuthAllowed(
+  db: D1Database,
+  email: string,
+  ipAddress: string,
+  now: number,
+): Promise<{ allowed: boolean; subjectHashes: [string, string] }> {
+  const windowSeconds = 15 * 60;
+  const resetBefore = now - windowSeconds;
+  const subjectHashes: [string, string] = [
+    await sha256Hex(`email:${email}`),
+    await sha256Hex(`ip:${ipAddress}`),
+  ];
+  await db.prepare("DELETE FROM staging_auth_attempts WHERE window_start<=?")
+    .bind(resetBefore)
+    .run();
+  await db.batch(subjectHashes.map((subjectHash) =>
+    db.prepare(`INSERT INTO staging_auth_attempts(subject_hash,window_start,attempts)
+      VALUES(?,?,1)
+      ON CONFLICT(subject_hash) DO UPDATE SET
+        window_start=CASE WHEN staging_auth_attempts.window_start<=?
+          THEN excluded.window_start ELSE staging_auth_attempts.window_start END,
+        attempts=CASE WHEN staging_auth_attempts.window_start<=?
+          THEN 1 ELSE staging_auth_attempts.attempts+1 END`)
+      .bind(subjectHash, now, resetBefore, resetBefore),
+  ));
+  const attempt = await db.prepare(`SELECT MAX(attempts) AS attempts
+    FROM staging_auth_attempts WHERE subject_hash IN (?,?)`)
+    .bind(...subjectHashes)
+    .first<{ attempts: number | null }>();
+  return {
+    allowed: (attempt?.attempts ?? 0) <= 5,
+    subjectHashes,
+  };
+}
+
 function bearerOrCookie(request: Request): string {
   const authorization = request.headers.get("Authorization");
   if (authorization?.startsWith("Bearer ")) return authorization.slice(7).trim();
@@ -290,14 +330,157 @@ function bearerOrCookie(request: Request): string {
   return match ? decodeURIComponent(match[1]) : "";
 }
 
+async function saveStagingRegistration(
+  db: D1Database,
+  account: {
+    fullname: string;
+    email: string;
+    password: string;
+    role: "customer" | "seller_pending";
+    sellerApplication?: {
+      shop: string;
+      phone: string;
+      category: string;
+      about: string;
+    };
+  },
+): Promise<boolean> {
+  const passwordHash = await makeStagingPassword(account.password);
+  const statements = [
+    db.prepare(`INSERT INTO staging_users(role,active,revision,fullname)
+      VALUES(?,1,0,?)`)
+      .bind(account.role, account.fullname),
+    db.prepare(`INSERT INTO staging_credentials(user_id,email,password_hash,updated_at)
+      VALUES(last_insert_rowid(),?,?,?)`)
+      .bind(account.email, passwordHash, new Date().toISOString()),
+  ];
+  if (account.sellerApplication) {
+    const application = account.sellerApplication;
+    statements.push(db.prepare(`INSERT INTO staging_seller_applications
+      (user_id,shop,phone,category,about,submitted_at)
+      SELECT user_id,?,?,?,?,? FROM staging_credentials WHERE email=?`)
+      .bind(
+        application.shop,
+        application.phone,
+        application.category,
+        application.about,
+        new Date().toISOString(),
+        account.email,
+      ));
+  }
+  try {
+    await db.batch(statements);
+    return true;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /UNIQUE constraint failed: staging_credentials\.email/.test(error.message)
+    ) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+async function stagingRegistrationRateLimit(
+  request: Request,
+  db: D1Database,
+  email: string,
+): Promise<Response | null> {
+  const authAttempt = await stagingAuthAllowed(
+    db,
+    email,
+    (request.headers.get("CF-Connecting-IP") ?? "unknown").slice(0, 128),
+    Math.floor(Date.now() / 1000),
+  );
+  if (authAttempt.allowed) return null;
+  const response = jsonResponse(request, 429, { error: "Too many account requests" });
+  response.headers.set("Retry-After", "900");
+  return response;
+}
+
+async function stagingSignup(request: Request, db: D1Database): Promise<Response> {
+  const data = await readJson(request);
+  const fullname = typeof data.fullname === "string" ? data.fullname.trim() : "";
+  const email = typeof data.email === "string"
+    ? data.email.trim().toLowerCase().slice(0, 254)
+    : "";
+  const password = typeof data.password === "string" ? data.password : "";
+  if (
+    fullname.length < 2 ||
+    fullname.length > 100 ||
+    email.length < 5 ||
+    !email.includes("@") ||
+    password.length < 8 ||
+    password.length > 128
+  ) {
+    throw new TypeError("Enter a valid name, email and password of at least 8 characters");
+  }
+
+  const rateLimitResponse = await stagingRegistrationRateLimit(request, db, email);
+  if (rateLimitResponse) return rateLimitResponse;
+  await saveStagingRegistration(db, { fullname, email, password, role: "customer" });
+
+  return jsonResponse(request, 201, {
+    message: "Continue with customer Sign In or account recovery.",
+  });
+}
+
+async function stagingSellerRegister(request: Request, db: D1Database): Promise<Response> {
+  const data = await readJson(request);
+  const fullname = typeof data.fullname === "string" ? data.fullname.trim() : "";
+  const email = typeof data.email === "string"
+    ? data.email.trim().toLowerCase().slice(0, 254)
+    : "";
+  const password = typeof data.password === "string" ? data.password : "";
+  const shop = typeof data.shop === "string" ? data.shop.trim() : "";
+  const phone = typeof data.phone === "string" ? data.phone.trim() : "";
+  const category = typeof data.category === "string" ? data.category.trim() : "";
+  const about = typeof data.about === "string" ? data.about.trim() : "";
+  if (
+    fullname.length < 2 ||
+    fullname.length > 100 ||
+    email.length < 5 ||
+    email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    password.length < 8 ||
+    password.length > 128 ||
+    shop.length < 2 ||
+    shop.length > 100 ||
+    phone.length < 10 ||
+    phone.length > 18 ||
+    category.length < 1 ||
+    category.length > 80 ||
+    about.length < 10 ||
+    about.length > 500
+  ) {
+    throw new TypeError("Enter valid seller registration details");
+  }
+
+  const rateLimitResponse = await stagingRegistrationRateLimit(request, db, email);
+  if (rateLimitResponse) return rateLimitResponse;
+  await saveStagingRegistration(db, {
+    fullname,
+    email,
+    password,
+    role: "seller_pending",
+    sellerApplication: { shop, phone, category, about },
+  });
+  return jsonResponse(request, 201, {
+    message: "Continue with Seller Sign In or account recovery. Eligible applications require marketplace approval.",
+  });
+}
+
 async function stagingUser(request: Request, db: D1Database): Promise<StagingUser | null> {
   const token = bearerOrCookie(request);
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const tokenHash = await sha256Hex(token);
   const now = Math.floor(Date.now() / 1000);
   return db
-    .prepare(`SELECT u.id,u.role,u.active
-      FROM staging_sessions s JOIN staging_users u ON u.id=s.user_id
+    .prepare(`SELECT u.id,u.role,u.active,u.fullname,c.email
+      FROM staging_sessions s
+      JOIN staging_users u ON u.id=s.user_id
+      JOIN staging_credentials c ON c.user_id=u.id
       WHERE s.id=? AND s.revoked_at IS NULL AND s.expires_at>?`)
     .bind(tokenHash, now)
     .first<StagingUser>();
@@ -2247,6 +2430,7 @@ ${data.store.about ? `<p class="about">${escapeHtml(data.store.about)}</p>` : ""
 async function getPublicReviews(
   db: D1Database,
   url: URL,
+  viewerId: number | null,
 ): Promise<{ reviews: CatalogReview[]; count: number; average: number }> {
   const allowed = new Set(["id", "type"]);
   validateSearchParams(
@@ -2280,13 +2464,22 @@ async function getPublicReviews(
   const [reviews, stats] = await Promise.all([
     db
       .prepare(
-        `SELECT id, fullname, rating, body, created_at, 0 AS can_delete
-         FROM catalog_reviews
-         WHERE target_type = ? AND target_id = ? AND deleted_at IS NULL
-         ORDER BY id DESC LIMIT 100`,
+        `SELECT r.id,COALESCE(u.fullname,r.fullname) AS fullname,r.rating,r.body,
+          r.created_at,CASE WHEN r.author_id=? THEN 1 ELSE 0 END AS can_delete
+         FROM catalog_reviews r
+         LEFT JOIN staging_users u ON u.id=r.author_id
+         WHERE r.target_type=? AND r.target_id=? AND r.deleted_at IS NULL
+         ORDER BY r.id DESC LIMIT 100`,
       )
-      .bind(targetType, targetId)
-      .all<CatalogReview>(),
+      .bind(viewerId, targetType, targetId)
+      .all<{
+        id: number;
+        fullname: string;
+        rating: number;
+        body: string;
+        created_at: string;
+        can_delete: number;
+      }>(),
     db
       .prepare(
         `SELECT COUNT(*) AS count, COALESCE(AVG(rating), 0) AS average
@@ -2298,8 +2491,12 @@ async function getPublicReviews(
   ]);
   return {
     reviews: reviews.results.map((review) => ({
-      ...review,
-      can_delete: false,
+      id: review.id,
+      fullname: review.fullname,
+      rating: review.rating,
+      body: review.body,
+      created_at: review.created_at,
+      can_delete: review.can_delete === 1,
     })),
     count: stats?.count ?? 0,
     average: stats?.average ?? 0,
@@ -2423,29 +2620,71 @@ function validateNormalizedCart(value: unknown): Array<{ id: number; quantity: n
   return normalized;
 }
 
-async function stagingLogin(request: Request, db: D1Database): Promise<Response> {
+async function stagingLogin(
+  request: Request,
+  db: D1Database,
+  expectedRole?: "customer" | "seller",
+): Promise<Response> {
   const data = await readJson(request);
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase().slice(0, 254) : "";
   const password = typeof data.password === "string" ? data.password : "";
+  const now = Math.floor(Date.now() / 1000);
+  const authAttempt = await stagingAuthAllowed(
+    db,
+    email,
+    (request.headers.get("CF-Connecting-IP") ?? "unknown").slice(0, 128),
+    now,
+  );
+  if (!authAttempt.allowed) {
+    const response = jsonResponse(request, 429, { error: "Too many sign-in attempts" });
+    response.headers.set("Retry-After", "900");
+    return response;
+  }
   const credential = await db
-    .prepare(`SELECT c.user_id,c.password_hash,u.role,u.active
+    .prepare(`SELECT c.user_id,c.password_hash,u.role,u.active,u.fullname
       FROM staging_credentials c JOIN staging_users u ON u.id=c.user_id
       WHERE c.email=?`)
     .bind(email)
-    .first<{ user_id: number; password_hash: string; role: StagingUser["role"]; active: number }>();
-  const valid = credential?.active === 1 &&
-    await verifyStagingPassword(password, credential.password_hash);
-  if (!credential || !valid) return jsonResponse(request, 401, { error: "Invalid staging credentials" });
+    .first<{
+      user_id: number;
+      password_hash: string;
+      role: StagingUser["role"];
+      active: number;
+      fullname: string;
+    }>();
+  const dummyHash = `pbkdf2_sha256$600000$${"00".repeat(16)}$${"00".repeat(32)}`;
+  const validPassword = await verifyStagingPassword(
+    password,
+    credential?.password_hash ?? dummyHash,
+  );
+  if (!credential || !validPassword) {
+    return jsonResponse(request, 401, { error: "Invalid staging credentials" });
+  }
+  if (credential.active !== 1) return jsonResponse(request, 403, { error: "Account unavailable" });
+  const roleMatches = !expectedRole ||
+    (expectedRole === "seller"
+      ? credential.role === "seller" || credential.role === "seller_pending"
+      : credential.role === expectedRole);
+  if (!roleMatches) {
+    return jsonResponse(request, 403, { error: "Use the sign-in page for your account type" });
+  }
   const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
   const token = Array.from(tokenBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   const tokenHash = await sha256Hex(token);
-  const now = Math.floor(Date.now() / 1000);
   await db.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,revoked_at,device)
     VALUES(?,?,?,NULL,?)`)
     .bind(tokenHash, credential.user_id, now + 7 * 24 * 60 * 60,
       (request.headers.get("User-Agent") ?? "Unknown").slice(0, 160))
     .run();
-  const response = jsonResponse(request, 200, { user_id: credential.user_id, role: credential.role });
+  await db.prepare("DELETE FROM staging_auth_attempts WHERE subject_hash IN (?,?)")
+    .bind(...authAttempt.subjectHashes)
+    .run();
+  const response = jsonResponse(request, 200, {
+    message: "Sign in successful",
+    user_id: credential.user_id,
+    fullname: credential.fullname,
+    role: credential.role,
+  });
   response.headers.set("Set-Cookie",
     `bongora_staging_session=${encodeURIComponent(token)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800`);
   return response;
@@ -2494,6 +2733,840 @@ async function stagingCart(request: Request, db: D1Database): Promise<Response> 
     .bind(user.id, JSON.stringify(items), revision, updatedAt)
     .run();
   return jsonResponse(request, 200, { items, revision, updated_at: updatedAt });
+}
+
+async function stagingCustomerProfile(
+  request: Request,
+  db: D1Database,
+): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer login required" });
+  }
+  if (request.method === "GET") {
+    const stored = await db.prepare(`SELECT phone,delivery_address,delivery_zone
+      FROM staging_customer_profiles WHERE user_id=?`)
+      .bind(user.id)
+      .first<{ phone: string; delivery_address: string; delivery_zone: string }>();
+    return jsonResponse(request, 200, {
+      profile: {
+        fullname: user.fullname,
+        email: user.email,
+        phone: stored?.phone ?? "",
+        delivery_address: stored?.delivery_address ?? "",
+        delivery_zone: stored?.delivery_zone ?? "outside",
+      },
+    });
+  }
+  const data = await readJson(request);
+  const fullname = typeof data.fullname === "string" ? data.fullname.trim() : "";
+  const phone = typeof data.phone === "string" ? data.phone.trim() : "";
+  const address = typeof data.delivery_address === "string"
+    ? data.delivery_address.trim()
+    : "";
+  const zone = data.delivery_zone ?? "outside";
+  if (
+    fullname.length < 2 ||
+    fullname.length > 100 ||
+    (phone !== "" && !/^\+?[0-9]{10,15}$/.test(phone)) ||
+    address.length > 400 ||
+    (zone !== "dhaka" && zone !== "outside")
+  ) {
+    throw new TypeError("Invalid profile details");
+  }
+  const savedAt = new Date().toISOString();
+  const results = await db.batch([
+    db.prepare(`UPDATE staging_users
+      SET fullname=?,revision=revision+1
+      WHERE id=? AND role='customer' AND active=1`)
+      .bind(fullname, user.id),
+    db.prepare(`INSERT INTO staging_customer_profiles
+      (user_id,phone,delivery_address,delivery_zone,updated_at)
+      SELECT ?,?,?,?,? FROM staging_users
+      WHERE id=? AND role='customer' AND active=1
+      ON CONFLICT(user_id) DO UPDATE SET
+        phone=excluded.phone,
+        delivery_address=excluded.delivery_address,
+        delivery_zone=excluded.delivery_zone,
+        updated_at=excluded.updated_at`)
+      .bind(user.id, phone, address, zone, savedAt, user.id),
+  ]);
+  if ((results[0] as D1Result | undefined)?.meta?.changes !== 1) {
+    return jsonResponse(request, 403, { error: "Account unavailable" });
+  }
+  return jsonResponse(request, 200, { message: "Profile saved" });
+}
+
+async function stagingExperienceProfile(
+  request: Request,
+  db: D1Database,
+): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer profile required" });
+  }
+  const [storedProfile, addresses, counts] = await Promise.all([
+    db.prepare(`SELECT phone,delivery_address,delivery_zone
+      FROM staging_customer_profiles WHERE user_id=?`)
+      .bind(user.id)
+      .first<{ phone: string; delivery_address: string; delivery_zone: string }>(),
+    db.prepare(`SELECT id,user_id,label,recipient,phone,address,zone,is_default
+      FROM staging_customer_addresses WHERE user_id=?
+      ORDER BY is_default DESC,id DESC`)
+      .bind(user.id)
+      .all(),
+    db.prepare(`SELECT
+        (SELECT COUNT(*) FROM staging_orders WHERE customer_id=?) AS orders,
+        (SELECT COUNT(*) FROM staging_wishlists WHERE customer_id=?) AS wishlist`)
+      .bind(user.id, user.id)
+      .first<{ orders: number; wishlist: number }>(),
+  ]);
+  const reviews = await db.prepare(`SELECT id,target_type,target_id,rating,body,created_at
+    FROM catalog_reviews WHERE author_id=? AND deleted_at IS NULL
+    ORDER BY id DESC LIMIT 50`)
+    .bind(user.id)
+    .all();
+  return jsonResponse(request, 200, {
+    profile: {
+      fullname: user.fullname,
+      email: user.email,
+      phone: storedProfile?.phone ?? "",
+      delivery_address: storedProfile?.delivery_address ?? "",
+      delivery_zone: storedProfile?.delivery_zone ?? "outside",
+      avatar: "",
+      cover: "",
+    },
+    addresses: addresses.results,
+    reviews: reviews.results,
+    counts: { orders: counts?.orders ?? 0, wishlist: counts?.wishlist ?? 0 },
+  });
+}
+
+async function stagingCustomerAddressSave(
+  request: Request,
+  db: D1Database,
+): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer profile required" });
+  }
+  const data = await readJson(request);
+  const id = data.id;
+  const label = typeof data.label === "string" ? data.label.trim() : "";
+  const recipient = typeof data.recipient === "string" ? data.recipient.trim() : "";
+  const phone = typeof data.phone === "string" ? data.phone.trim() : "";
+  const address = typeof data.address === "string" ? data.address.trim() : "";
+  const zone = data.zone;
+  const requestedDefault = data.is_default ?? false;
+  if (
+    (id !== undefined && (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)) ||
+    label.length < 1 ||
+    label.length > 40 ||
+    recipient.length < 2 ||
+    recipient.length > 100 ||
+    !/^\+?[0-9]{10,15}$/.test(phone) ||
+    address.length < 10 ||
+    address.length > 400 ||
+    (zone !== "dhaka" && zone !== "outside") ||
+    typeof requestedDefault !== "boolean"
+  ) {
+    throw new TypeError("Invalid delivery details");
+  }
+  const existing = id === undefined
+    ? null
+    : await db.prepare(`SELECT id,is_default FROM staging_customer_addresses
+        WHERE id=? AND user_id=?`)
+      .bind(id, user.id)
+      .first<{ id: number; is_default: number }>();
+  if (id !== undefined && !existing) {
+    return jsonResponse(request, 404, { error: "Address not found" });
+  }
+  if (id === undefined) {
+    const count = await db.prepare(`SELECT COUNT(*) AS count
+      FROM staging_customer_addresses WHERE user_id=?`)
+      .bind(user.id)
+      .first<{ count: number }>();
+    if ((count?.count ?? 0) >= 20) {
+      return jsonResponse(request, 409, { error: "Maximum 20 addresses" });
+    }
+  }
+  const addressCount = await db.prepare(`SELECT COUNT(*) AS count
+    FROM staging_customer_addresses WHERE user_id=?`)
+    .bind(user.id)
+    .first<{ count: number }>();
+  const isDefault = requestedDefault || existing?.is_default === 1 ||
+    (id === undefined && (addressCount?.count ?? 0) === 0);
+  const statements: D1PreparedStatement[] = [];
+  if (isDefault) {
+    statements.push(db.prepare(`UPDATE staging_customer_addresses SET is_default=0
+      WHERE user_id=? AND (? IS NULL OR id<>?)`)
+      .bind(user.id, id ?? null, id ?? null));
+  }
+  const addressStatementIndex = statements.length;
+  if (id === undefined) {
+    statements.push(db.prepare(`INSERT INTO staging_customer_addresses
+      (user_id,label,recipient,phone,address,zone,is_default)
+      VALUES(?,?,?,?,?,?,?)`)
+      .bind(user.id, label, recipient, phone, address, zone, Number(isDefault)));
+  } else {
+    statements.push(db.prepare(`UPDATE staging_customer_addresses
+      SET label=?,recipient=?,phone=?,address=?,zone=?,is_default=?
+      WHERE id=? AND user_id=?`)
+      .bind(label, recipient, phone, address, zone, Number(isDefault), id, user.id));
+  }
+  if (isDefault) {
+    const updatedAt = new Date().toISOString();
+    statements.push(db.prepare(`INSERT INTO staging_customer_profiles
+      (user_id,phone,delivery_address,delivery_zone,updated_at)
+      SELECT ?,phone,address,zone,? FROM staging_customer_addresses
+      WHERE user_id=? AND is_default=1
+      ON CONFLICT(user_id) DO UPDATE SET
+        phone=excluded.phone,
+        delivery_address=excluded.delivery_address,
+        delivery_zone=excluded.delivery_zone,
+        updated_at=excluded.updated_at`)
+      .bind(user.id, updatedAt, user.id));
+  }
+  const result = await db.batch(statements);
+  if (id !== undefined && result[addressStatementIndex]?.meta?.changes !== 1) {
+    return jsonResponse(request, 404, { error: "Address not found" });
+  }
+  return jsonResponse(request, 200, { message: "Saved successfully" });
+}
+
+async function stagingCustomerAddressDelete(
+  request: Request,
+  db: D1Database,
+): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer profile required" });
+  }
+  const data = await readJson(request);
+  const id = data.id;
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) {
+    throw new TypeError("Address required");
+  }
+  const old = await db.prepare(`SELECT id,is_default,phone
+    FROM staging_customer_addresses WHERE id=? AND user_id=?`)
+    .bind(id, user.id)
+    .first<{ id: number; is_default: number; phone: string }>();
+  if (!old) return jsonResponse(request, 404, { error: "Address not found" });
+  const following = old.is_default
+    ? await db.prepare(`SELECT id,phone,address,zone
+        FROM staging_customer_addresses WHERE user_id=? AND id<>?
+        ORDER BY id LIMIT 1`)
+      .bind(user.id, id)
+      .first<{ id: number; phone: string; address: string; zone: string }>()
+    : null;
+  const statements: D1PreparedStatement[] = [
+    db.prepare("DELETE FROM staging_customer_addresses WHERE id=? AND user_id=?")
+      .bind(id, user.id),
+  ];
+  if (old.is_default === 1) {
+    if (following) {
+      statements.push(db.prepare(`UPDATE staging_customer_addresses SET is_default=1
+        WHERE id=? AND user_id=?`).bind(following.id, user.id));
+      statements.push(db.prepare(`INSERT INTO staging_customer_profiles
+        (user_id,phone,delivery_address,delivery_zone,updated_at)
+        VALUES(?,?,?,?,?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          phone=excluded.phone,
+          delivery_address=excluded.delivery_address,
+          delivery_zone=excluded.delivery_zone,
+          updated_at=excluded.updated_at`)
+        .bind(user.id, following.phone, following.address, following.zone, new Date().toISOString()));
+    } else {
+      statements.push(db.prepare(`INSERT INTO staging_customer_profiles
+        (user_id,phone,delivery_address,delivery_zone,updated_at)
+        VALUES(?,?,?,'outside',?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          phone=excluded.phone,
+          delivery_address=excluded.delivery_address,
+          delivery_zone=excluded.delivery_zone,
+          updated_at=excluded.updated_at`)
+        .bind(user.id, old.phone, "", new Date().toISOString()));
+    }
+  }
+  await db.batch(statements);
+  return jsonResponse(request, 200, { message: "Address deleted" });
+}
+
+async function stagingCustomerReviewSave(
+  request: Request,
+  db: D1Database,
+): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer account required" });
+  }
+  const data = await readJson(request);
+  const targetId = data.target_id;
+  const targetType = data.target_type;
+  const rating = data.rating;
+  const body = typeof data.body === "string" ? data.body.trim() : "";
+  if (
+    typeof targetId !== "number" ||
+    !Number.isSafeInteger(targetId) ||
+    targetId <= 0 ||
+    (targetType !== "product" && targetType !== "seller") ||
+    typeof rating !== "number" ||
+    !Number.isSafeInteger(rating) ||
+    rating < 1 ||
+    rating > 5 ||
+    body.length < 5 ||
+    body.length > 2000
+  ) {
+    throw new TypeError("Invalid review details");
+  }
+  const target = targetType === "product"
+    ? await db.prepare(`SELECT p.id FROM catalog_products p
+        JOIN catalog_stores s ON s.id=p.store_id
+        WHERE p.id=? AND p.status='approved' AND s.active=1`)
+      .bind(targetId)
+      .first<{ id: number }>()
+    : await db.prepare("SELECT id FROM catalog_stores WHERE id=? AND active=1")
+      .bind(targetId)
+      .first<{ id: number }>();
+  if (!target) return jsonResponse(request, 404, { error: "Review target not found" });
+  const verifiedPurchase = targetType === "product"
+    ? await db.prepare(`SELECT i.id FROM staging_order_items i
+        JOIN staging_orders o ON o.id=i.order_id
+        WHERE o.customer_id=? AND i.product_id=? AND i.status='delivered' LIMIT 1`)
+      .bind(user.id, targetId)
+      .first<{ id: number }>()
+    : await db.prepare(`SELECT i.id FROM staging_order_items i
+        JOIN staging_orders o ON o.id=i.order_id
+        WHERE o.customer_id=? AND i.store_id=? AND i.status='delivered' LIMIT 1`)
+      .bind(user.id, targetId)
+      .first<{ id: number }>();
+  if (!verifiedPurchase) {
+    return jsonResponse(request, 403, {
+      error: "A delivered purchase is required to review",
+    });
+  }
+  const now = new Date().toISOString();
+  const result = await db.prepare(`INSERT INTO catalog_reviews
+    (target_type,target_id,fullname,rating,body,created_at,author_id,updated_at)
+    VALUES(?,?,?,?,?,?,?,?)
+    ON CONFLICT(author_id,target_type,target_id) WHERE author_id IS NOT NULL
+    DO UPDATE SET fullname=excluded.fullname,rating=excluded.rating,
+      body=excluded.body,updated_at=excluded.updated_at
+    WHERE catalog_reviews.deleted_at IS NULL`)
+    .bind(targetType, targetId, user.fullname, rating, body, now, user.id, now)
+    .run();
+  if (result.meta.changes !== 1) {
+    return jsonResponse(request, 409, {
+      error: "A removed review cannot be republished; contact support",
+    });
+  }
+  return jsonResponse(request, 200, { message: "Saved successfully" });
+}
+
+async function stagingCustomerReviewDelete(
+  request: Request,
+  db: D1Database,
+): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer account required" });
+  }
+  const data = await readJson(request);
+  const reviewId = data.review_id;
+  if (typeof reviewId !== "number" || !Number.isSafeInteger(reviewId) || reviewId <= 0) {
+    throw new TypeError("Invalid review");
+  }
+  const result = await db.prepare(`UPDATE catalog_reviews
+    SET deleted_at=COALESCE(deleted_at,?)
+    WHERE id=? AND author_id=?`)
+    .bind(new Date().toISOString(), reviewId, user.id)
+    .run();
+  if (result.meta.changes !== 1) {
+    return jsonResponse(request, 404, { error: "Review not found" });
+  }
+  return jsonResponse(request, 200, { message: "Review removed" });
+}
+
+async function stagingWishlistStatus(
+  request: Request,
+  db: D1Database,
+  url: URL,
+): Promise<Response> {
+  validateSearchParams(url.searchParams, new Set(["ids"]), "Invalid wishlist product IDs");
+  const idValues = url.searchParams.get("ids")?.split(",") ?? [];
+  const productIds = idValues.map(Number);
+  if (
+    productIds.length < 1 ||
+    productIds.length > 100 ||
+    idValues.some((value, index) =>
+      !/^\d{1,13}$/.test(value) ||
+      !Number.isSafeInteger(productIds[index]) ||
+      productIds[index] <= 0 ||
+      productIds[index] > 1_000_000_000_000
+    )
+  ) {
+    return jsonResponse(request, 400, { error: "Provide 1-100 valid product IDs" });
+  }
+  const user = await stagingUser(request, db);
+  const role = user?.active === 1 ? user.role : null;
+  if (!user || role !== "customer") {
+    return jsonResponse(request, 200, { role, saved_ids: [] });
+  }
+  const distinctIds = [...new Set(productIds)];
+  const placeholders = distinctIds.map(() => "?").join(",");
+  const result = await db.prepare(`SELECT product_id AS id FROM staging_wishlists
+    WHERE customer_id=? AND product_id IN (${placeholders})`)
+    .bind(user.id, ...distinctIds)
+    .all<{ id: number }>();
+  return jsonResponse(request, 200, {
+    role,
+    saved_ids: result.results.map((row) => row.id),
+  });
+}
+
+async function stagingWishlist(request: Request, db: D1Database): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Customer login required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer login required" });
+  }
+  const result = await db.prepare(`SELECT p.id,p.name,p.category,p.price_paisa,p.stock,
+      p.image_name,s.name AS store_name
+    FROM staging_wishlists w
+    JOIN catalog_products p ON p.id=w.product_id
+    JOIN catalog_stores s ON s.id=p.store_id
+    WHERE w.customer_id=? AND p.status='approved' AND s.active=1
+    ORDER BY w.created_at DESC,p.id DESC LIMIT 200`)
+    .bind(user.id)
+    .all();
+  return jsonResponse(request, 200, { products: result.results });
+}
+
+async function stagingWishlistSave(request: Request, db: D1Database): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Customer login required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer login required" });
+  }
+  const data = await readJson(request);
+  const productId = data.product_id;
+  const saved = data.saved;
+  if (
+    typeof productId !== "number" ||
+    !Number.isSafeInteger(productId) ||
+    productId <= 0 ||
+    productId > 1_000_000_000_000 ||
+    typeof saved !== "boolean"
+  ) {
+    throw new TypeError("Invalid wishlist state");
+  }
+  if (saved) {
+    const product = await db.prepare(`SELECT p.id FROM catalog_products p
+      JOIN catalog_stores s ON s.id=p.store_id
+      WHERE p.id=? AND p.status='approved' AND s.active=1`)
+      .bind(productId)
+      .first<{ id: number }>();
+    if (!product) return jsonResponse(request, 404, { error: "Approved product not found" });
+    await db.prepare(`INSERT OR IGNORE INTO staging_wishlists
+      (customer_id,product_id,created_at) VALUES(?,?,?)`)
+      .bind(user.id, productId, new Date().toISOString())
+      .run();
+    return jsonResponse(request, 200, { saved: true });
+  }
+  await db.prepare("DELETE FROM staging_wishlists WHERE customer_id=? AND product_id=?")
+    .bind(user.id, productId)
+    .run();
+  return jsonResponse(request, 200, { saved: false });
+}
+
+async function stagingNotificationUser(
+  request: Request,
+  db: D1Database,
+): Promise<StagingUser | Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer login required" });
+  }
+  return user;
+}
+
+async function stagingNotifications(
+  request: Request,
+  db: D1Database,
+): Promise<Response> {
+  const user = await stagingNotificationUser(request, db);
+  if (user instanceof Response) return user;
+  const now = new Date().toISOString();
+  await db.prepare(`INSERT OR IGNORE INTO staging_notifications
+    (user_id,event_key,title,url,created_at)
+    SELECT ?, 'order-' || i.id || '-' || i.status,
+      'Order #' || o.id || ' · ' || i.status, '/orders.html', ?
+    FROM staging_order_items i JOIN staging_orders o ON o.id=i.order_id
+    WHERE o.customer_id=? ORDER BY i.id DESC LIMIT 100`)
+    .bind(user.id, now, user.id)
+    .run();
+
+  const preferences = await db.prepare(`SELECT product_alerts,marketing_opt_in
+    FROM staging_notification_preferences WHERE user_id=?`)
+    .bind(user.id)
+    .first<{ product_alerts: number; marketing_opt_in: number }>();
+  if (preferences?.product_alerts === 1) {
+    const watches = await db.prepare(`SELECT w.product_id,w.last_price,w.last_stock,
+        p.name,p.price_paisa,p.stock,
+        (SELECT MIN(v.price_paisa) FROM catalog_variants v
+          WHERE v.product_id=p.id AND v.active=1) AS variant_price
+      FROM staging_product_watches w
+      JOIN catalog_products p ON p.id=w.product_id
+      JOIN catalog_stores s ON s.id=p.store_id
+      WHERE w.user_id=? AND p.status='approved' AND s.active=1
+      ORDER BY w.product_id LIMIT 100`)
+      .bind(user.id)
+      .all<{
+        product_id: number;
+        last_price: number;
+        last_stock: number;
+        name: string;
+        price_paisa: number;
+        stock: number;
+        variant_price: number | null;
+      }>();
+    for (let offset = 0; offset < watches.results.length; offset += 50) {
+      const statements: D1PreparedStatement[] = [];
+      for (const watch of watches.results.slice(offset, offset + 50)) {
+        const price = watch.variant_price ?? watch.price_paisa;
+        let title = "";
+        if (price < watch.last_price) title = `Price decreased: ${watch.name}`;
+        if (watch.stock > 0 && watch.last_stock === 0) {
+          title = `Back in stock: ${watch.name}`;
+        }
+        if (title) {
+          statements.push(db.prepare(`INSERT OR IGNORE INTO staging_notifications
+            (user_id,event_key,title,url,created_at) VALUES(?,?,?,?,?)`)
+            .bind(
+              user.id,
+              `watch-${watch.product_id}-${now}`,
+              title,
+              `/product.html?id=${watch.product_id}`,
+              now,
+            ));
+        }
+        statements.push(db.prepare(`UPDATE staging_product_watches
+          SET last_price=?,last_stock=? WHERE user_id=? AND product_id=?`)
+          .bind(price, watch.stock, user.id, watch.product_id));
+      }
+      if (statements.length) await db.batch(statements);
+    }
+  }
+
+  const [notifications, unread, watchRows] = await Promise.all([
+    db.prepare(`SELECT id,event_key,title,url,created_at,read_at
+      FROM staging_notifications WHERE user_id=? ORDER BY id DESC LIMIT 100`)
+      .bind(user.id)
+      .all(),
+    db.prepare(`SELECT COUNT(*) AS count FROM staging_notifications
+      WHERE user_id=? AND read_at IS NULL`)
+      .bind(user.id)
+      .first<{ count: number }>(),
+    db.prepare(`SELECT w.product_id,p.name FROM staging_product_watches w
+      JOIN catalog_products p ON p.id=w.product_id
+      JOIN catalog_stores s ON s.id=p.store_id
+      WHERE w.user_id=? AND p.status='approved' AND s.active=1
+      ORDER BY w.product_id LIMIT 100`)
+      .bind(user.id)
+      .all(),
+  ]);
+  return jsonResponse(request, 200, {
+    notifications: notifications.results,
+    unread: unread?.count ?? 0,
+    preferences: preferences ?? { product_alerts: 0, marketing_opt_in: 0 },
+    watches: watchRows.results,
+    scope: "In-site customer notifications only; evaluated when you open or refresh this page. The latest 100 order items and 100 watched approved products are checked. Price alerts compare the lowest active-variant price or standard product price; scheduled flash discounts are not included. Email/SMS: Not Connected.",
+  });
+}
+
+async function stagingNotificationPreferences(
+  request: Request,
+  db: D1Database,
+): Promise<Response> {
+  const user = await stagingNotificationUser(request, db);
+  if (user instanceof Response) return user;
+  const data = await readJson(request);
+  if (typeof data.product_alerts !== "boolean" || typeof data.marketing_opt_in !== "boolean") {
+    throw new TypeError("Explicit preference choices required");
+  }
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare(`INSERT INTO staging_notification_preferences
+      (user_id,product_alerts,marketing_opt_in,updated_at) VALUES(?,?,?,?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        product_alerts=excluded.product_alerts,
+        marketing_opt_in=excluded.marketing_opt_in,
+        updated_at=excluded.updated_at`)
+      .bind(user.id, Number(data.product_alerts), Number(data.marketing_opt_in), now),
+    db.prepare(`INSERT INTO staging_notification_consent_history
+      (user_id,product_alerts,marketing_opt_in,created_at) VALUES(?,?,?,?)`)
+      .bind(user.id, Number(data.product_alerts), Number(data.marketing_opt_in), now),
+  ]);
+  return jsonResponse(request, 200, {
+    message: "Preferences saved. No external messages sent.",
+  });
+}
+
+async function stagingNotificationWatch(
+  request: Request,
+  db: D1Database,
+): Promise<Response> {
+  const user = await stagingNotificationUser(request, db);
+  if (user instanceof Response) return user;
+  const data = await readJson(request);
+  const productId = data.product_id;
+  if (
+    typeof productId !== "number" ||
+    !Number.isSafeInteger(productId) ||
+    productId <= 0 ||
+    productId > 1_000_000_000_000 ||
+    typeof data.enabled !== "boolean"
+  ) {
+    throw new TypeError("Explicit product alert choice required");
+  }
+  if (!data.enabled) {
+    await db.prepare("DELETE FROM staging_product_watches WHERE user_id=? AND product_id=?")
+      .bind(user.id, productId)
+      .run();
+    return jsonResponse(request, 200, {
+      message: "Product alert preference saved. Enable product alerts in notification preferences to receive in-site updates.",
+    });
+  }
+  const product = await db.prepare(`SELECT p.id,p.price_paisa,p.stock
+    FROM catalog_products p
+    JOIN catalog_stores s ON s.id=p.store_id
+    JOIN staging_wishlists w ON w.product_id=p.id AND w.customer_id=?
+    WHERE p.id=? AND p.status='approved' AND s.active=1`)
+    .bind(user.id, productId)
+    .first<{ id: number; price_paisa: number; stock: number }>();
+  if (!product) {
+    return jsonResponse(request, 409, {
+      error: "Save this approved product to your wishlist first",
+    });
+  }
+  const existing = await db.prepare(`SELECT 1 AS found FROM staging_product_watches
+    WHERE user_id=? AND product_id=?`)
+    .bind(user.id, productId)
+    .first<{ found: number }>();
+  if (!existing) {
+    const count = await db.prepare(`SELECT COUNT(*) AS count
+      FROM staging_product_watches WHERE user_id=?`)
+      .bind(user.id)
+      .first<{ count: number }>();
+    if ((count?.count ?? 0) >= 100) {
+      return jsonResponse(request, 409, { error: "Maximum 100 watches" });
+    }
+    const variantPrice = await db.prepare(`SELECT MIN(price_paisa) AS price
+      FROM catalog_variants WHERE product_id=? AND active=1`)
+      .bind(productId)
+      .first<{ price: number | null }>();
+    await db.prepare(`INSERT OR IGNORE INTO staging_product_watches
+      (user_id,product_id,last_price,last_stock) VALUES(?,?,?,?)`)
+      .bind(user.id, productId, variantPrice?.price ?? product.price_paisa, product.stock)
+      .run();
+  }
+  return jsonResponse(request, 200, {
+    message: "Product alert preference saved. Enable product alerts in notification preferences to receive in-site updates.",
+  });
+}
+
+async function stagingNotificationRead(
+  request: Request,
+  db: D1Database,
+): Promise<Response> {
+  const user = await stagingNotificationUser(request, db);
+  if (user instanceof Response) return user;
+  const data = await readJson(request);
+  const notificationId = data.id;
+  if (
+    typeof notificationId !== "number" ||
+    !Number.isSafeInteger(notificationId) ||
+    notificationId <= 0
+  ) {
+    throw new TypeError("Invalid notification");
+  }
+  await db.prepare(`UPDATE staging_notifications
+    SET read_at=COALESCE(read_at,?) WHERE id=? AND user_id=?`)
+    .bind(new Date().toISOString(), notificationId, user.id)
+    .run();
+  return jsonResponse(request, 200, { message: "Marked as read" });
+}
+
+async function stagingOrders(request: Request, db: D1Database): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer login required" });
+  }
+  const result = await db.prepare(`WITH recent_orders AS (
+      SELECT id,customer_id,subtotal_paisa,shipping_paisa,discount_paisa,total_paisa,coupon_code,created_at
+      FROM staging_orders WHERE customer_id=? ORDER BY id DESC LIMIT 100
+    )
+    SELECT o.id,o.subtotal_paisa,o.shipping_paisa,o.discount_paisa,o.total_paisa,
+      o.coupon_code,o.created_at,
+      i.id AS item_id,i.product_id,i.store_id,i.product_name,i.variant_id,
+      i.variant_label,i.quantity,i.unit_price_paisa,i.line_total_paisa,i.status,
+      i.courier_name,i.tracking_number
+    FROM recent_orders o
+    LEFT JOIN staging_order_items i ON i.order_id=o.id
+    ORDER BY o.id DESC,i.id`)
+    .bind(user.id)
+    .all<{
+      id: number;
+      subtotal_paisa: number;
+      shipping_paisa: number;
+      discount_paisa: number;
+      total_paisa: number;
+      coupon_code: string;
+      created_at: string;
+      item_id: number | null;
+      product_id: number | null;
+      store_id: number | null;
+      product_name: string | null;
+      variant_id: number | null;
+      variant_label: string | null;
+      quantity: number | null;
+      unit_price_paisa: number | null;
+      line_total_paisa: number | null;
+      status: string | null;
+      courier_name: string | null;
+      tracking_number: string | null;
+    }>();
+  const orders = new Map<number, {
+    id: number;
+    subtotal_paisa: number;
+    shipping_paisa: number;
+    discount_paisa: number;
+    total_paisa: number;
+    coupon_code: string;
+    created_at: string;
+    status: string;
+    items: Array<Record<string, string | number | null>>;
+  }>();
+  for (const row of result.results) {
+    let order = orders.get(row.id);
+    if (!order) {
+      order = {
+        id: row.id,
+        subtotal_paisa: row.subtotal_paisa,
+        shipping_paisa: row.shipping_paisa,
+        discount_paisa: row.discount_paisa,
+        total_paisa: row.total_paisa,
+        coupon_code: row.coupon_code,
+        created_at: row.created_at,
+        status: "placed",
+        items: [],
+      };
+      orders.set(row.id, order);
+    }
+    if (row.item_id !== null) {
+      order.items.push({
+        id: row.item_id,
+        product_id: row.product_id,
+        store_id: row.store_id,
+        product_name: row.product_name,
+        variant_id: row.variant_id,
+        variant_label: row.variant_label,
+        quantity: row.quantity,
+        unit_price_paisa: row.unit_price_paisa,
+        line_total_paisa: row.line_total_paisa,
+        status: row.status,
+        courier_name: row.courier_name,
+        tracking_number: row.tracking_number,
+      });
+    }
+  }
+  for (const order of orders.values()) {
+    const statuses = order.items.map((item) => item.status);
+    order.status = statuses.length && statuses.every((status) => status === "cancelled")
+      ? "cancelled"
+      : statuses.length && statuses.every((status) => status === "delivered" || status === "cancelled")
+        ? "delivered"
+        : statuses.some((status) => status === "shipped" || status === "delivered")
+          ? "shipped"
+          : statuses.some((status) => status === "processing")
+            ? "processing"
+            : "placed";
+  }
+  return jsonResponse(request, 200, { orders: Array.from(orders.values()) });
+}
+
+async function stagingOrderHistory(
+  request: Request,
+  db: D1Database,
+  url: URL,
+): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer login required" });
+  }
+  const keys: string[] = [];
+  url.searchParams.forEach((_value, key) => keys.push(key));
+  const itemValues = url.searchParams.getAll("item_id");
+  if (keys.length !== 1 || keys[0] !== "item_id" || itemValues.length !== 1) {
+    return jsonResponse(request, 400, { error: "Invalid order item" });
+  }
+  const itemId = Number(itemValues[0]);
+  if (!Number.isSafeInteger(itemId) || itemId <= 0) {
+    return jsonResponse(request, 400, { error: "Invalid order item" });
+  }
+  const item = await db.prepare(`SELECT i.id FROM staging_order_items i
+    JOIN staging_orders o ON o.id=i.order_id
+    WHERE i.id=? AND o.customer_id=?`)
+    .bind(itemId, user.id)
+    .first<{ id: number }>();
+  if (!item) return jsonResponse(request, 404, { error: "Order item not found" });
+  const result = await db.prepare(`SELECT actor_role,old_status,new_status,created_at
+    FROM staging_order_status_history WHERE order_item_id=?
+    ORDER BY id LIMIT 200`)
+    .bind(itemId)
+    .all();
+  return jsonResponse(request, 200, { history: result.results, shipments: [] });
+}
+
+async function stagingCancelOrder(request: Request, db: D1Database): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer login required" });
+  }
+  const data = await readJson(request);
+  const itemId = data.item_id;
+  if (!Number.isSafeInteger(itemId) || Number(itemId) <= 0) {
+    throw new TypeError("Invalid order item");
+  }
+  const item = await db.prepare(`SELECT i.id,i.order_id,i.status
+    FROM staging_order_items i JOIN staging_orders o ON o.id=i.order_id
+    WHERE i.id=? AND o.customer_id=?`)
+    .bind(itemId, user.id)
+    .first<{ id: number; order_id: number; status: string }>();
+  if (!item) return jsonResponse(request, 404, { error: "Order item not found" });
+  if (item.status !== "placed" && item.status !== "processing") {
+    return jsonResponse(request, 409, {
+      error: "Shipped, delivered or cancelled items cannot be cancelled",
+    });
+  }
+  const result = await db.prepare(`UPDATE staging_order_items SET status='cancelled'
+    WHERE id=? AND order_id=? AND status IN ('placed','processing')`)
+    .bind(item.id, item.order_id)
+    .run();
+  if (result.meta.changes !== 1) {
+    return jsonResponse(request, 409, { error: "Order item can no longer be cancelled" });
+  }
+  return jsonResponse(request, 200, { message: "Item cancelled; stock restored" });
 }
 
 async function stagingQuote(
@@ -2603,18 +3676,13 @@ async function stagingPlaceOrder(request: Request, db: D1Database): Promise<Resp
   if (!/^[a-zA-Z0-9_-]{16,100}$/.test(requestKey)) throw new TypeError("Invalid order request key");
   const items = validateNormalizedCart(data.items);
   if (!items.length) throw new TypeError("Cart must contain at least one product");
-  const quote = await stagingQuote(request, db, data);
-  if (quote.status !== 200) return quote;
-  const quoteBody = await quote.json() as {
-    items: Array<{ id: number; variant_id: number | null; variant_label: string; store_id: number;
-      name: string; quantity: number; unit_price_paisa: number; line_total_paisa: number }>;
-    subtotal_paisa: number; shipping_paisa: number; discount_paisa: number;
-    total_paisa: number; coupon_code: string;
-  };
+  const couponCode = typeof data.coupon_code === "string"
+    ? data.coupon_code.trim().slice(0, 40).toUpperCase()
+    : "";
   const payloadHash = await sha256Hex(JSON.stringify({
     items: items.map((item) => [item.id, item.variant_id ?? 0, item.quantity]).sort(),
     name, phone, address, zone: data.delivery_zone, payment: "cod",
-    coupon: quoteBody.coupon_code,
+    coupon: couponCode,
   }));
   const previous = await db.prepare(`SELECT order_id,payload_hash FROM staging_order_request_keys
     WHERE customer_id=? AND request_key=?`).bind(user.id, requestKey)
@@ -2634,47 +3702,106 @@ async function stagingPlaceOrder(request: Request, db: D1Database): Promise<Resp
       already_placed: true,
     });
   }
-  const orderResult = await db.prepare(`INSERT INTO staging_orders
-    (customer_id,customer_name,phone,delivery_address,delivery_zone,payment_method,
-     subtotal_paisa,shipping_paisa,discount_paisa,total_paisa,status,coupon_code,created_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?, ?,?)`)
-    .bind(user.id, name, phone, address, data.delivery_zone, "cod",
-      quoteBody.subtotal_paisa, quoteBody.shipping_paisa, quoteBody.discount_paisa,
-      quoteBody.total_paisa, "placed", quoteBody.coupon_code,
-      new Date().toISOString())
-    .run();
-  const orderId = (orderResult as D1Result).meta?.last_row_id;
-  if (!orderId) return jsonResponse(request, 409, { error: "Order could not be placed" });
-  const statements: D1PreparedStatement[] = [];
+  const quote = await stagingQuote(request, db, data);
+  if (quote.status !== 200) return quote;
+  const quoteBody = await quote.json() as {
+    items: Array<{ id: number; variant_id: number | null; variant_label: string; store_id: number;
+      name: string; quantity: number; unit_price_paisa: number; line_total_paisa: number }>;
+    subtotal_paisa: number; shipping_paisa: number; discount_paisa: number;
+    total_paisa: number; coupon_code: string;
+  };
+  const createdAt = new Date().toISOString();
+  const statements: D1PreparedStatement[] = [
+    db.prepare(`UPDATE staging_order_sequences SET value=value+1 WHERE name='orders'`),
+    db.prepare(`INSERT INTO staging_orders
+      (id,customer_id,customer_name,phone,delivery_address,delivery_zone,payment_method,
+       subtotal_paisa,shipping_paisa,discount_paisa,total_paisa,status,coupon_code,created_at)
+      SELECT value,?,?,?,?,?,?,?,?,?,?,?,?,?
+      FROM staging_order_sequences WHERE name='orders'`)
+      .bind(user.id, name, phone, address, data.delivery_zone, "cod",
+        quoteBody.subtotal_paisa, quoteBody.shipping_paisa, quoteBody.discount_paisa,
+        quoteBody.total_paisa, "placed", quoteBody.coupon_code, createdAt),
+  ];
   for (const item of quoteBody.items) {
     statements.push(
       db.prepare(`INSERT INTO staging_order_items
         (order_id,product_id,store_id,product_name,variant_id,variant_label,quantity,
          unit_price_paisa,line_total_paisa,status)
-        VALUES(?,?,?,?,?,?,?,?,?,?)`)
-        .bind(orderId, item.id, item.store_id, item.name, item.variant_id,
+        SELECT value,?,?,?,?,?,?,?,?,? FROM staging_order_sequences WHERE name='orders'`)
+        .bind(item.id, item.store_id, item.name, item.variant_id,
           item.variant_label, item.quantity, item.unit_price_paisa,
           item.line_total_paisa, "placed"),
-      db.prepare(item.variant_id
-        ? "UPDATE catalog_variants SET stock=stock-? WHERE id=? AND stock>=?"
-        : "UPDATE catalog_products SET stock=stock-? WHERE id=? AND stock>=?")
-        .bind(item.quantity, item.variant_id ?? item.id, item.quantity),
+      item.variant_id
+        ? db.prepare(`UPDATE catalog_variants SET stock=stock-?
+            WHERE id=? AND product_id=? AND EXISTS (
+              SELECT 1 FROM staging_orders
+              WHERE id=(SELECT value FROM staging_order_sequences WHERE name='orders')
+                AND customer_id=? AND status='placed'
+            )`).bind(item.quantity, item.variant_id, item.id, user.id)
+        : db.prepare(`UPDATE catalog_products SET stock=stock-?
+            WHERE id=? AND EXISTS (
+              SELECT 1 FROM staging_orders
+              WHERE id=(SELECT value FROM staging_order_sequences WHERE name='orders')
+                AND customer_id=? AND status='placed'
+            )`).bind(item.quantity, item.id, user.id),
     );
   }
   statements.push(
     db.prepare(`INSERT INTO staging_order_request_keys
       (customer_id,request_key,order_id,payload_hash,created_at)
-      VALUES(?,?,?,?,?)`)
-      .bind(user.id, requestKey, orderId, payloadHash, new Date().toISOString()),
+      SELECT ?,?,value,?,? FROM staging_order_sequences WHERE name='orders'`)
+      .bind(user.id, requestKey, payloadHash, createdAt),
   );
-  await db.batch(statements);
+  if (quoteBody.coupon_code) {
+    statements.push(
+      db.prepare(`INSERT INTO staging_coupon_redemptions
+        (coupon_code,customer_id,order_id,discount_paisa,redeemed_at)
+        SELECT ?,?,value,?,? FROM staging_order_sequences WHERE name='orders'`)
+        .bind(quoteBody.coupon_code, user.id, quoteBody.discount_paisa, createdAt),
+    );
+  }
+  try {
+    const results = await db.batch(statements);
+    if ((results[0] as D1Result | undefined)?.meta?.changes !== 1) {
+      throw new Error("Order sequence could not be advanced");
+    }
+  } catch (error) {
+    const replay = await db.prepare(`SELECT order_id,payload_hash FROM staging_order_request_keys
+      WHERE customer_id=? AND request_key=?`).bind(user.id, requestKey)
+      .first<{ order_id: number; payload_hash: string }>();
+    if (replay) {
+      if (replay.payload_hash !== payloadHash) return jsonResponse(request, 409, {
+        error: "Checkout key was already used for different order details",
+      });
+      const existing = await db.prepare(`SELECT subtotal_paisa,shipping_paisa,total_paisa
+        FROM staging_orders WHERE id=? AND customer_id=?`)
+        .bind(replay.order_id, user.id)
+        .first<{ subtotal_paisa: number; shipping_paisa: number; total_paisa: number }>();
+      if (existing) return jsonResponse(request, 200, {
+        message: "Order already placed",
+        order_id: replay.order_id,
+        ...existing,
+        already_placed: true,
+      });
+    }
+    throw error;
+  }
+  const order = await db.prepare(`SELECT o.id,o.subtotal_paisa,o.shipping_paisa,
+      o.discount_paisa,o.total_paisa
+    FROM staging_orders o
+    JOIN staging_order_request_keys k ON k.order_id=o.id
+    WHERE k.customer_id=? AND k.request_key=? AND k.payload_hash=?`)
+    .bind(user.id, requestKey, payloadHash)
+    .first<{ id: number; subtotal_paisa: number; shipping_paisa: number;
+      discount_paisa: number; total_paisa: number }>();
+  if (!order) throw new Error("Committed order could not be read");
   return jsonResponse(request, 201, {
     message: "COD order placed",
-    order_id: orderId,
-    subtotal_paisa: quoteBody.subtotal_paisa,
-    shipping_paisa: quoteBody.shipping_paisa,
-    discount_paisa: quoteBody.discount_paisa,
-    total_paisa: quoteBody.total_paisa,
+    order_id: order.id,
+    subtotal_paisa: order.subtotal_paisa,
+    shipping_paisa: order.shipping_paisa,
+    discount_paisa: order.discount_paisa,
+    total_paisa: order.total_paisa,
   });
 }
 
@@ -2684,7 +3811,22 @@ const worker = {
     const stagingMutationRoutes = new Set([
       "/api/staging/login",
       "/api/staging/logout",
+      "/api/signup",
+      "/api/seller-register",
+      "/api/seller-signin",
+      "/api/signin",
+      "/api/signout",
       "/api/customer/cart",
+      "/api/customer/profile",
+      "/api/experience/address",
+      "/api/experience/address-delete",
+      "/api/orders/cancel",
+      "/api/wishlist/save",
+      "/api/notifications/preferences",
+      "/api/notifications/watch",
+      "/api/notifications/read",
+      "/api/reviews/save",
+      "/api/reviews/delete",
       "/api/cart/quote",
       "/api/orders/place",
     ]);
@@ -2735,13 +3877,96 @@ const worker = {
       }
     }
 
-    if (url.pathname === "/api/staging/logout") {
+    if (url.pathname === "/api/signin") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingLogin(request, env.CATALOG, "customer");
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Customer sign-in failed", error);
+        return jsonResponse(request, 503, { error: "Customer sign-in temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/signup") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingSignup(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Customer signup failed", error);
+        return jsonResponse(request, 503, { error: "Customer signup temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/seller-signin") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingLogin(request, env.CATALOG, "seller");
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Seller sign-in failed", error);
+        return jsonResponse(request, 503, { error: "Seller sign-in temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/seller-register") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingSellerRegister(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Seller registration failed", error);
+        return jsonResponse(request, 503, { error: "Seller registration temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/staging/logout" || url.pathname === "/api/signout") {
       if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
       try {
         return await stagingLogout(request, env.CATALOG);
       } catch (error) {
         console.error("Staging logout failed", error);
         return jsonResponse(request, 503, { error: "Staging logout temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/me") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse(request, 405, { error: "Use GET" });
+      }
+      const user = await stagingUser(request, env.CATALOG);
+      return jsonResponse(request, 200, {
+        user: user
+          ? {
+              id: user.id,
+              fullname: user.fullname,
+              email: user.email,
+              role: user.role,
+            }
+          : null,
+        staff: null,
+      });
+    }
+
+    if (url.pathname === "/api/seller-status") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse(request, 405, { error: "Use GET" });
+      }
+      try {
+        const user = await stagingUser(request, env.CATALOG);
+        if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+        if (user.role !== "seller_pending" && user.role !== "seller") {
+          return jsonResponse(request, 403, { error: "Seller account required" });
+        }
+        const application = await env.CATALOG.prepare(`SELECT id,shop,status,submitted_at
+          FROM staging_seller_applications WHERE user_id=?`)
+          .bind(user.id)
+          .first<{ id: number; shop: string; status: string; submitted_at: string }>();
+        return jsonResponse(request, 200, { application: application ?? null });
+      } catch (error) {
+        console.error("Seller application status failed", error);
+        return jsonResponse(request, 503, { error: "Seller application status temporarily unavailable" });
       }
     }
 
@@ -2755,6 +3980,161 @@ const worker = {
         if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
         console.error("Staging cart failed", error);
         return jsonResponse(request, 503, { error: "Staging cart temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/customer/profile") {
+      if (request.method !== "GET" && request.method !== "POST") {
+        return jsonResponse(request, 405, { error: "Use GET or POST" });
+      }
+      try {
+        return await stagingCustomerProfile(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging customer profile failed", error);
+        return jsonResponse(request, 503, { error: "Customer profile temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/experience/profile") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse(request, 405, { error: "Use GET" });
+      }
+      try {
+        if (url.search) return jsonResponse(request, 400, { error: "Unknown profile filter" });
+        return await stagingExperienceProfile(request, env.CATALOG);
+      } catch (error) {
+        console.error("Staging customer profile view failed", error);
+        return jsonResponse(request, 503, { error: "Customer profile temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/experience/address") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingCustomerAddressSave(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging customer address save failed", error);
+        return jsonResponse(request, 503, { error: "Address could not be saved" });
+      }
+    }
+
+    if (url.pathname === "/api/experience/address-delete") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingCustomerAddressDelete(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging customer address delete failed", error);
+        return jsonResponse(request, 503, { error: "Address could not be deleted" });
+      }
+    }
+
+    if (url.pathname === "/api/wishlist/status") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse(request, 405, { error: "Use GET" });
+      }
+      try {
+        return await stagingWishlistStatus(request, env.CATALOG, url);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging wishlist status failed", error);
+        return jsonResponse(request, 503, { error: "Wishlist status temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/wishlist") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse(request, 405, { error: "Use GET" });
+      }
+      try {
+        if (url.search) return jsonResponse(request, 400, { error: "Unknown wishlist filter" });
+        return await stagingWishlist(request, env.CATALOG);
+      } catch (error) {
+        console.error("Staging wishlist read failed", error);
+        return jsonResponse(request, 503, { error: "Wishlist temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/wishlist/save") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingWishlistSave(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging wishlist save failed", error);
+        return jsonResponse(request, 503, { error: "Wishlist could not be saved" });
+      }
+    }
+
+    if (url.pathname === "/api/notifications") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse(request, 405, { error: "Use GET" });
+      }
+      try {
+        if (url.search) return jsonResponse(request, 400, { error: "Unknown notification filter" });
+        return await stagingNotifications(request, env.CATALOG);
+      } catch (error) {
+        console.error("Staging notifications failed", error);
+        return jsonResponse(request, 503, { error: "Notifications temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/notifications/preferences") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingNotificationPreferences(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging notification preferences failed", error);
+        return jsonResponse(request, 503, { error: "Preferences could not be saved" });
+      }
+    }
+
+    if (url.pathname === "/api/notifications/watch") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingNotificationWatch(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging product alert update failed", error);
+        return jsonResponse(request, 503, { error: "Product alert could not be saved" });
+      }
+    }
+
+    if (url.pathname === "/api/notifications/read") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingNotificationRead(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging notification read failed", error);
+        return jsonResponse(request, 503, { error: "Notification could not be updated" });
+      }
+    }
+
+    if (url.pathname === "/api/orders") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse(request, 405, { error: "Use GET" });
+      }
+      try {
+        if (url.search) return jsonResponse(request, 400, { error: "Unknown order filter" });
+        return await stagingOrders(request, env.CATALOG);
+      } catch (error) {
+        console.error("Staging order history failed", error);
+        return jsonResponse(request, 503, { error: "Order history temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/orders/cancel") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingCancelOrder(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging order cancellation failed", error);
+        return jsonResponse(request, 503, { error: "Order item could not be cancelled" });
       }
     }
 
@@ -2783,20 +4163,15 @@ const worker = {
     }
 
     if (url.pathname === "/api/orders/history") {
-      const user = await stagingUser(request, env.CATALOG);
-      if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
-      if (user.role !== "customer" && user.role !== "seller" && user.role !== "admin") {
-        return jsonResponse(request, 403, { error: "Insufficient role" });
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse(request, 405, { error: "Use GET" });
       }
-      if (url.search) return jsonResponse(request, 400, { error: "Unknown order history filter" });
-      const result = await env.CATALOG.prepare(`SELECT o.id,o.customer_id,o.customer_name,o.phone,
-        o.delivery_address,o.delivery_zone,o.payment_method,o.subtotal_paisa,o.shipping_paisa,
-        o.discount_paisa,o.total_paisa,o.status,o.coupon_code,o.created_at
-        FROM staging_orders o
-        WHERE o.customer_id=? ORDER BY o.id DESC LIMIT 100`)
-        .bind(user.role === "customer" ? user.id : -1)
-        .all();
-      return jsonResponse(request, 200, { orders: result.results });
+      try {
+        return await stagingOrderHistory(request, env.CATALOG, url);
+      } catch (error) {
+        console.error("Staging order status history failed", error);
+        return jsonResponse(request, 503, { error: "Order status history temporarily unavailable" });
+      }
     }
 
     if (url.pathname === "/api/staging/status") {
@@ -2812,9 +4187,59 @@ const worker = {
           "SELECT name FROM sqlite_master WHERE type='table' AND name='staging_credentials'",
         )
         .first<{ name: string }>();
+      const migration12 = await env.CATALOG
+        .prepare("SELECT version FROM staging_migrations WHERE version = ?")
+        .bind("0012_atomic_staging_checkout")
+        .first<{ version: string }>();
+      const migration13 = await env.CATALOG
+        .prepare("SELECT version FROM staging_migrations WHERE version = ?")
+        .bind("0013_customer_session_api")
+        .first<{ version: string }>();
+      const migration14 = await env.CATALOG
+        .prepare("SELECT version FROM staging_migrations WHERE version = ?")
+        .bind("0014_staging_auth_limits")
+        .first<{ version: string }>();
+      const migration15 = await env.CATALOG
+        .prepare("SELECT version FROM staging_migrations WHERE version = ?")
+        .bind("0015_staging_customer_profile")
+        .first<{ version: string }>();
+      const migration16 = await env.CATALOG
+        .prepare("SELECT version FROM staging_migrations WHERE version = ?")
+        .bind("0016_staging_order_history_and_cancel")
+        .first<{ version: string }>();
+      const migration17 = await env.CATALOG
+        .prepare("SELECT version FROM staging_migrations WHERE version = ?")
+        .bind("0017_staging_customer_wishlist")
+        .first<{ version: string }>();
+      const migration18 = await env.CATALOG
+        .prepare("SELECT version FROM staging_migrations WHERE version = ?")
+        .bind("0018_staging_customer_notifications")
+        .first<{ version: string }>();
+      const migration19 = await env.CATALOG
+        .prepare("SELECT version FROM staging_migrations WHERE version = ?")
+        .bind("0019_staging_customer_addresses")
+        .first<{ version: string }>();
+      const migration20 = await env.CATALOG
+        .prepare("SELECT version FROM staging_migrations WHERE version = ?")
+        .bind("0020_staging_verified_customer_reviews")
+        .first<{ version: string }>();
+      const migration21 = await env.CATALOG
+        .prepare("SELECT version FROM staging_migrations WHERE version = ?")
+        .bind("0021_staging_seller_applications")
+        .first<{ version: string }>();
       const complete = Boolean(
         migration10?.version === "0010_staging_transaction_projection" &&
-        migration11?.name === "staging_credentials",
+        migration11?.name === "staging_credentials" &&
+        migration12?.version === "0012_atomic_staging_checkout" &&
+        migration13?.version === "0013_customer_session_api" &&
+        migration14?.version === "0014_staging_auth_limits" &&
+        migration15?.version === "0015_staging_customer_profile" &&
+        migration16?.version === "0016_staging_order_history_and_cancel" &&
+        migration17?.version === "0017_staging_customer_wishlist" &&
+        migration18?.version === "0018_staging_customer_notifications" &&
+        migration19?.version === "0019_staging_customer_addresses" &&
+        migration20?.version === "0020_staging_verified_customer_reviews" &&
+        migration21?.version === "0021_staging_seller_applications",
       );
       return jsonResponse(request, 200, {
         migration_complete: complete,
@@ -2823,8 +4248,110 @@ const worker = {
         live_r2: false,
         live_dns: false,
         write_routes: "staging_only",
-        completed: ["catalog", "identity", "cart", "checkout", "financial_schema", "private_media_schema"],
-        unavailable: ["live_import", "live_checkout", "production_deploy"],
+        completed: [
+          "public_catalog",
+          "staging_identity",
+          "customer_signup",
+          "seller_application_submission",
+          "customer_session_read_api",
+          "staging_auth_rate_limits",
+          "staging_cart",
+          "staging_customer_profile",
+          "staging_customer_order_history",
+          "staging_customer_item_cancellation",
+          "staging_customer_wishlist",
+          "staging_customer_notifications",
+          "staging_customer_address_book",
+          "staging_verified_customer_reviews",
+          "customer_frontend_assets",
+          "atomic_staging_cod_checkout",
+          "financial_projection_schema_only",
+          "private_media_metadata_schema_only",
+        ],
+        unavailable: [
+          "live_import",
+          "live_checkout",
+          "customer_support_inbox",
+          "account_recovery_mfa",
+          "seller_admin_workflows",
+          "finance_refunds_payouts",
+          "private_media_delivery",
+          "payment_integrations",
+          "production_deploy",
+        ],
+      });
+    }
+
+    const privateCustomerPages = new Set([
+      "/cart.html",
+      "/profile.html",
+      "/orders.html",
+      "/wishlist.html",
+      "/notifications.html",
+    ]);
+    const privateSellerPages = new Set(["/seller-pending.html"]);
+    const publicAuthPages = new Set([
+      "/signin.html",
+      "/signup.html",
+      "/become-seller.html",
+      "/seller-signin.html",
+    ]);
+    const isStaticAsset = /\.(?:css|js|mjs|png|jpe?g|webp|svg|ico|woff2?|ttf|json)$/i
+      .test(url.pathname);
+    if (
+      env.ASSETS &&
+      !url.pathname.startsWith("/api/") &&
+      (privateCustomerPages.has(url.pathname) ||
+        privateSellerPages.has(url.pathname) ||
+        publicAuthPages.has(url.pathname) ||
+        isStaticAsset)
+    ) {
+      if (privateCustomerPages.has(url.pathname)) {
+        const user = await stagingUser(request, env.CATALOG);
+        if (!user || user.role !== "customer" || user.active !== 1) {
+          const signIn = new URL("/signin.html", url);
+          signIn.searchParams.set("next", `${url.pathname}${url.search}`);
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: signIn.toString(),
+              "Cache-Control": "no-store",
+              "X-Content-Type-Options": "nosniff",
+            },
+          });
+        }
+      }
+      if (privateSellerPages.has(url.pathname)) {
+        const user = await stagingUser(request, env.CATALOG);
+        if (!user || (user.role !== "seller_pending" && user.role !== "seller")) {
+          const signIn = new URL("/seller-signin.html", url);
+          signIn.searchParams.set("next", `${url.pathname}${url.search}`);
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: signIn.toString(),
+              "Cache-Control": "no-store",
+              "X-Content-Type-Options": "nosniff",
+            },
+          });
+        }
+      }
+      const asset = await env.ASSETS.fetch(request);
+      if (
+        !privateCustomerPages.has(url.pathname) &&
+        !privateSellerPages.has(url.pathname) &&
+        !publicAuthPages.has(url.pathname)
+      ) {
+        return asset;
+      }
+      const headers = new Headers(asset.headers);
+      headers.set("Cache-Control", "private, no-store");
+      headers.set("X-Content-Type-Options", "nosniff");
+      headers.set("X-Robots-Tag", "noindex, nofollow");
+      return new Response(asset.body, {
+        status: asset.status,
+        statusText: asset.statusText,
+        headers,
       });
     }
 
@@ -2838,7 +4365,24 @@ const worker = {
       url.pathname !== "/api/business/storefront" &&
       url.pathname !== "/api/reviews" &&
       url.pathname !== "/api/staging/status" &&
+      url.pathname !== "/api/me" &&
+      url.pathname !== "/api/seller-status" &&
+      url.pathname !== "/api/customer/profile" &&
+      url.pathname !== "/api/experience/profile" &&
+      url.pathname !== "/api/experience/address" &&
+      url.pathname !== "/api/experience/address-delete" &&
+      url.pathname !== "/api/orders" &&
+      url.pathname !== "/api/orders/cancel" &&
       url.pathname !== "/api/orders/history" &&
+      url.pathname !== "/api/wishlist" &&
+      url.pathname !== "/api/wishlist/status" &&
+      url.pathname !== "/api/wishlist/save" &&
+      url.pathname !== "/api/notifications" &&
+      url.pathname !== "/api/notifications/preferences" &&
+      url.pathname !== "/api/notifications/watch" &&
+      url.pathname !== "/api/notifications/read" &&
+      url.pathname !== "/api/reviews/save" &&
+      url.pathname !== "/api/reviews/delete" &&
       !isSitemap &&
       !isRobots &&
       !isInfoPage &&
@@ -2972,11 +4516,38 @@ const worker = {
         );
       }
 
+      if (url.pathname === "/api/reviews/save") {
+        if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+        try {
+          return await stagingCustomerReviewSave(request, env.CATALOG);
+        } catch (error) {
+          if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+          console.error("Staging review save failed", error);
+          return jsonResponse(request, 503, { error: "Review could not be saved" });
+        }
+      }
+
+      if (url.pathname === "/api/reviews/delete") {
+        if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+        try {
+          return await stagingCustomerReviewDelete(request, env.CATALOG);
+        } catch (error) {
+          if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+          console.error("Staging review delete failed", error);
+          return jsonResponse(request, 503, { error: "Review could not be removed" });
+        }
+      }
+
       if (url.pathname === "/api/reviews") {
+        const viewer = await stagingUser(request, env.CATALOG);
         return jsonResponse(
           request,
           200,
-          await getPublicReviews(env.CATALOG, url),
+          await getPublicReviews(
+            env.CATALOG,
+            url,
+            viewer?.role === "customer" && viewer.active === 1 ? viewer.id : null,
+          ),
         );
       }
 

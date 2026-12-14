@@ -130,6 +130,36 @@ function createCatalog() {
   database.exec(
     readFileSync(new URL("../migrations/0011_staging_identity_and_checkout.sql", import.meta.url), "utf8"),
   );
+  database.exec(
+    readFileSync(new URL("../migrations/0012_atomic_staging_checkout.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0013_customer_session_api.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0014_staging_auth_limits.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0015_staging_customer_profile.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0016_staging_order_history_and_cancel.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0017_staging_customer_wishlist.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0018_staging_customer_notifications.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0019_staging_customer_addresses.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0020_staging_verified_customer_reviews.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0021_staging_seller_applications.sql", import.meta.url), "utf8"),
+  );
   const customerSalt = randomBytes(16);
   const customerDigest = pbkdf2Sync(
     "TestPassword123",
@@ -139,8 +169,8 @@ function createCatalog() {
     "sha256",
   );
   database
-    .prepare("INSERT INTO staging_users (id, role, active) VALUES (?, ?, ?)")
-    .run(7001, "customer", 1);
+    .prepare("INSERT INTO staging_users (id, role, active, fullname) VALUES (?, ?, ?, ?)")
+    .run(7001, "customer", 1, "Test Customer");
   database
     .prepare(`INSERT INTO staging_credentials
       (user_id, email, password_hash, updated_at)
@@ -728,6 +758,99 @@ test("lists visible categories and supports bounded catalog search", async () =>
     assert.equal(await head.text(), "");
   });
 
+  test("serves only supported customer assets and protects authenticated pages", async () => {
+    const { env } = createCatalog();
+    const assetRequests = [];
+    env.ASSETS = {
+      async fetch(request) {
+        assetRequests.push(new URL(request.url).pathname);
+        return new Response("static asset", {
+          headers: {
+            "Content-Type": new URL(request.url).pathname.endsWith(".html")
+              ? "text/html"
+              : "text/javascript",
+            "Cache-Control": "public, max-age=3600",
+          },
+        });
+      },
+    };
+    const protectedPage = await worker.fetch(
+      new Request("https://staging.example/profile.html"),
+      env,
+    );
+    assert.equal(protectedPage.status, 302);
+    assert.match(protectedPage.headers.get("location"), /\/signin\.html\?next=/);
+    assert.deepEqual(assetRequests, []);
+
+    const adminPage = await worker.fetch(
+      new Request("https://staging.example/admin.html", {
+        headers: { Accept: "text/html" },
+      }),
+      env,
+    );
+    assert.equal(adminPage.status, 404);
+    const unknownApiAsset = await worker.fetch(
+      new Request("https://staging.example/api/secret.js"),
+      env,
+    );
+    assert.equal(unknownApiAsset.status, 404);
+
+    const signInPage = await worker.fetch(
+      new Request("https://staging.example/signin.html"),
+      env,
+    );
+    assert.equal(signInPage.status, 200);
+    assert.equal(signInPage.headers.get("cache-control"), "private, no-store");
+    assert.equal(signInPage.headers.get("x-robots-tag"), "noindex, nofollow");
+    const signUpPage = await worker.fetch(
+      new Request("https://staging.example/signup.html"),
+      env,
+    );
+    assert.equal(signUpPage.status, 200);
+    assert.equal(signUpPage.headers.get("cache-control"), "private, no-store");
+    assert.equal(signUpPage.headers.get("x-robots-tag"), "noindex, nofollow");
+    const sellerApplicationPage = await worker.fetch(
+      new Request("https://staging.example/become-seller.html"),
+      env,
+    );
+    assert.equal(sellerApplicationPage.status, 200);
+    assert.equal(sellerApplicationPage.headers.get("cache-control"), "private, no-store");
+    assert.equal(sellerApplicationPage.headers.get("x-robots-tag"), "noindex, nofollow");
+    const signIn = await worker.fetch(
+      new Request("https://staging.example/api/staging/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "customer@example.test",
+          password: "TestPassword123",
+        }),
+      }),
+      env,
+    );
+    const token = signIn.headers.get("set-cookie")
+      ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+    assert.ok(token);
+    const customerPage = await worker.fetch(
+      new Request("https://staging.example/profile.html", {
+        headers: { Cookie: `bongora_staging_session=${token}` },
+      }),
+      env,
+    );
+    assert.equal(customerPage.status, 200);
+    assert.equal(customerPage.headers.get("cache-control"), "private, no-store");
+    assert.equal(customerPage.headers.get("x-robots-tag"), "noindex, nofollow");
+    assert.ok(assetRequests.includes("/profile.html"));
+    assert.ok(assetRequests.includes("/signup.html"));
+    assert.ok(assetRequests.includes("/become-seller.html"));
+
+    const script = await worker.fetch(
+      new Request("https://staging.example/profile.js"),
+      env,
+    );
+    assert.equal(script.status, 200);
+    assert.equal(script.headers.get("cache-control"), "public, max-age=3600");
+  });
+
   test("renders published journal articles, historical slugs and sitemap pages", async () => {
     const { env, database } = createCatalog();
     database
@@ -1108,9 +1231,46 @@ test("reports staging migration completion without exposing live-cutover state",
     live_r2: false,
     live_dns: false,
     write_routes: "staging_only",
-    completed: ["catalog", "identity", "cart", "checkout", "financial_schema", "private_media_schema"],
-    unavailable: ["live_import", "live_checkout", "production_deploy"],
+    completed: [
+      "public_catalog",
+      "staging_identity",
+      "customer_signup",
+      "seller_application_submission",
+      "customer_session_read_api",
+      "staging_auth_rate_limits",
+      "staging_cart",
+      "staging_customer_profile",
+      "staging_customer_order_history",
+      "staging_customer_item_cancellation",
+      "staging_customer_wishlist",
+      "staging_customer_notifications",
+      "staging_customer_address_book",
+      "staging_verified_customer_reviews",
+      "customer_frontend_assets",
+      "atomic_staging_cod_checkout",
+      "financial_projection_schema_only",
+      "private_media_metadata_schema_only",
+    ],
+    unavailable: [
+      "live_import",
+      "live_checkout",
+      "customer_support_inbox",
+      "account_recovery_mfa",
+      "seller_admin_workflows",
+      "finance_refunds_payouts",
+      "private_media_delivery",
+      "payment_integrations",
+      "production_deploy",
+    ],
   });
+
+  database.prepare("DELETE FROM staging_migrations WHERE version=?")
+    .run("0012_atomic_staging_checkout");
+  const missingAtomicCheckout = await worker.fetch(
+    new Request("https://staging.example/api/staging/status"),
+    env,
+  );
+  assert.equal((await missingAtomicCheckout.json()).migration_complete, false);
 
   const invalidWrite = await worker.fetch(
     new Request("https://staging.example/api/staging/status", { method: "POST" }),
@@ -1119,8 +1279,669 @@ test("reports staging migration completion without exposing live-cutover state",
   assert.equal(invalidWrite.status, 405);
 });
 
+test("customer wishlist endpoints preserve frontend contracts and public-product boundaries", async () => {
+  const { env, database } = createCatalog();
+  const login = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(login.status, 200);
+  const token = login.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(token);
+  const auth = { Cookie: `bongora_staging_session=${token}` };
+
+  const anonymousStatus = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/status?ids=11,12"),
+    env,
+  );
+  assert.deepEqual(await anonymousStatus.json(), {
+    role: null,
+    saved_ids: [],
+  });
+  const missingIds = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/status"),
+    env,
+  );
+  assert.equal(missingIds.status, 400);
+  const duplicateIds = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/status?ids=11&ids=12"),
+    env,
+  );
+  assert.equal(duplicateIds.status, 400);
+  const invalidIds = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/status?ids=11,0"),
+    env,
+  );
+  assert.equal(invalidIds.status, 400);
+  const anonymousList = await worker.fetch(
+    new Request("https://staging.example/api/wishlist"),
+    env,
+  );
+  assert.equal(anonymousList.status, 401);
+
+  const initialStatus = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/status?ids=11,12", {
+      headers: auth,
+    }),
+    env,
+  );
+  assert.deepEqual(await initialStatus.json(), {
+    role: "customer",
+    saved_ids: [],
+  });
+  const save = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: 11, saved: true }),
+    }),
+    env,
+  );
+  assert.deepEqual(await save.json(), { saved: true });
+  const repeatSave = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: 11, saved: true }),
+    }),
+    env,
+  );
+  assert.deepEqual(await repeatSave.json(), { saved: true });
+  const savedStatus = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/status?ids=11,12", {
+      headers: auth,
+    }),
+    env,
+  );
+  assert.deepEqual(await savedStatus.json(), {
+    role: "customer",
+    saved_ids: [11],
+  });
+  const list = await worker.fetch(
+    new Request("https://staging.example/api/wishlist", { headers: auth }),
+    env,
+  );
+  assert.deepEqual((await list.json()).products, [{
+    id: 11,
+    name: "Approved item",
+    category: "Books",
+    price_paisa: 12500,
+    stock: 3,
+    image_name: "item.webp",
+    store_name: "Store One",
+  }]);
+
+  const secondCredential = database.prepare(
+    "SELECT password_hash FROM staging_credentials WHERE user_id=?",
+  ).get(7001).password_hash;
+  database.prepare("INSERT INTO staging_users (id,role,active,fullname) VALUES(?,?,?,?)")
+    .run(7002, "customer", 1, "Other Customer");
+  database.prepare(`INSERT INTO staging_credentials
+    (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+    .run(7002, "other@example.test", secondCredential, "2026-12-14");
+  const otherLogin = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "other@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  const otherToken = otherLogin.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(otherToken);
+  const otherAuth = { Cookie: `bongora_staging_session=${otherToken}` };
+  const otherList = await worker.fetch(
+    new Request("https://staging.example/api/wishlist", { headers: otherAuth }),
+    env,
+  );
+  assert.deepEqual((await otherList.json()).products, []);
+  const otherRemove = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...otherAuth },
+      body: JSON.stringify({ product_id: 11, saved: false }),
+    }),
+    env,
+  );
+  assert.deepEqual(await otherRemove.json(), { saved: false });
+  const stillSaved = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/status?ids=11", {
+      headers: auth,
+    }),
+    env,
+  );
+  assert.deepEqual((await stillSaved.json()).saved_ids, [11]);
+
+  const hiddenProduct = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: 12, saved: true }),
+    }),
+    env,
+  );
+  assert.equal(hiddenProduct.status, 404);
+  const suspendedStore = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: 13, saved: true }),
+    }),
+    env,
+  );
+  assert.equal(suspendedStore.status, 404);
+  const invalidSave = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: "11", saved: true }),
+    }),
+    env,
+  );
+  assert.equal(invalidSave.status, 400);
+
+  const remove = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: 11, saved: false }),
+    }),
+    env,
+  );
+  assert.deepEqual(await remove.json(), { saved: false });
+  const repeatRemove = await worker.fetch(
+    new Request("https://staging.example/api/wishlist/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: 11, saved: false }),
+    }),
+    env,
+  );
+  assert.deepEqual(await repeatRemove.json(), { saved: false });
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_wishlists").get().count,
+    0,
+  );
+});
+
+test("customer notification feed, preferences, watches and read state stay private", async () => {
+  const { env, database } = createCatalog();
+  const login = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  const token = login.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(token);
+  const auth = { Cookie: `bongora_staging_session=${token}` };
+
+  const anonymous = await worker.fetch(
+    new Request("https://staging.example/api/notifications"),
+    env,
+  );
+  assert.equal(anonymous.status, 401);
+  const initial = await worker.fetch(
+    new Request("https://staging.example/api/notifications", { headers: auth }),
+    env,
+  );
+  const initialBody = await initial.json();
+  assert.deepEqual(initialBody.preferences, {
+    product_alerts: 0,
+    marketing_opt_in: 0,
+  });
+  assert.equal(initialBody.unread, 0);
+  assert.deepEqual(initialBody.notifications, []);
+
+  const unwishlistedWatch = await worker.fetch(
+    new Request("https://staging.example/api/notifications/watch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: 11, enabled: true }),
+    }),
+    env,
+  );
+  assert.equal(unwishlistedWatch.status, 409);
+
+  await worker.fetch(
+    new Request("https://staging.example/api/wishlist/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: 11, saved: true }),
+    }),
+    env,
+  );
+  const watch = await worker.fetch(
+    new Request("https://staging.example/api/notifications/watch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: 11, enabled: true }),
+    }),
+    env,
+  );
+  assert.equal(watch.status, 200);
+  const invalidPreferences = await worker.fetch(
+    new Request("https://staging.example/api/notifications/preferences", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_alerts: 1, marketing_opt_in: false }),
+    }),
+    env,
+  );
+  assert.equal(invalidPreferences.status, 400);
+  const preferences = await worker.fetch(
+    new Request("https://staging.example/api/notifications/preferences", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_alerts: true, marketing_opt_in: true }),
+    }),
+    env,
+  );
+  assert.equal(preferences.status, 200);
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_notification_consent_history")
+      .get().count,
+    1,
+  );
+
+  database.prepare("UPDATE catalog_variants SET price_paisa=? WHERE id=?")
+    .run(11000, 201);
+  database.prepare("UPDATE catalog_products SET stock=? WHERE id=?").run(0, 11);
+  database.prepare(`INSERT INTO staging_orders
+    (id,customer_id,customer_name,phone,delivery_address,delivery_zone,payment_method,
+     subtotal_paisa,shipping_paisa,discount_paisa,total_paisa,status,coupon_code,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(8101, 7001, "Test Customer", "", "", "outside", "cod", 11000, 0, 0,
+      11000, "placed", "", "2026-12-14T00:00:00.000Z");
+  database.prepare(`INSERT INTO staging_order_items
+    (id,order_id,product_id,store_id,product_name,variant_id,variant_label,quantity,
+     unit_price_paisa,line_total_paisa,status)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(9101, 8101, 11, 1, "Approved item", 201, "M Blue", 1, 11000, 11000, "placed");
+
+  const changed = await worker.fetch(
+    new Request("https://staging.example/api/notifications", { headers: auth }),
+    env,
+  );
+  const changedBody = await changed.json();
+  assert.equal(changedBody.unread, 2);
+  assert.deepEqual(changedBody.watches, [{ product_id: 11, name: "Approved item" }]);
+  assert.ok(changedBody.notifications.some((item) => item.title === "Price decreased: Approved item"));
+  assert.ok(changedBody.notifications.some((item) => item.title === "Order #8101 · placed"));
+  const priceAlert = changedBody.notifications.find((item) =>
+    item.title === "Price decreased: Approved item",
+  );
+  const secondCredential = database.prepare(
+    "SELECT password_hash FROM staging_credentials WHERE user_id=?",
+  ).get(7001).password_hash;
+  database.prepare("INSERT INTO staging_users (id,role,active,fullname) VALUES(?,?,?,?)")
+    .run(7002, "customer", 1, "Other Customer");
+  database.prepare(`INSERT INTO staging_credentials
+    (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+    .run(7002, "other@example.test", secondCredential, "2026-12-14");
+  const otherLogin = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "other@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  const otherToken = otherLogin.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(otherToken);
+  const otherAuth = { Cookie: `bongora_staging_session=${otherToken}` };
+  const otherMark = await worker.fetch(
+    new Request("https://staging.example/api/notifications/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...otherAuth },
+      body: JSON.stringify({ id: priceAlert.id }),
+    }),
+    env,
+  );
+  assert.equal(otherMark.status, 200);
+  const unchanged = await worker.fetch(
+    new Request("https://staging.example/api/notifications", { headers: auth }),
+    env,
+  );
+  assert.equal((await unchanged.json()).unread, 2);
+
+  const marked = await worker.fetch(
+    new Request("https://staging.example/api/notifications/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ id: priceAlert.id }),
+    }),
+    env,
+  );
+  assert.deepEqual(await marked.json(), { message: "Marked as read" });
+  const unread = await worker.fetch(
+    new Request("https://staging.example/api/notifications", { headers: auth }),
+    env,
+  );
+  assert.equal((await unread.json()).unread, 1);
+
+  database.prepare("UPDATE catalog_products SET stock=? WHERE id=?").run(2, 11);
+  const backInStock = await worker.fetch(
+    new Request("https://staging.example/api/notifications", { headers: auth }),
+    env,
+  );
+  assert.ok((await backInStock.json()).notifications.some(
+    (item) => item.title === "Back in stock: Approved item",
+  ));
+  const unwatch = await worker.fetch(
+    new Request("https://staging.example/api/notifications/watch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ product_id: 11, enabled: false }),
+    }),
+    env,
+  );
+  assert.equal(unwatch.status, 200);
+});
+
+test("customer address book keeps one owned default in sync with checkout details", async () => {
+  const { env, database } = createCatalog();
+  const login = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  const token = login.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(token);
+  const auth = { Cookie: `bongora_staging_session=${token}` };
+  const initial = await worker.fetch(
+    new Request("https://staging.example/api/experience/profile", { headers: auth }),
+    env,
+  );
+  const initialBody = await initial.json();
+  assert.deepEqual(initialBody.addresses, []);
+  assert.deepEqual(initialBody.counts, { orders: 0, wishlist: 0 });
+
+  const firstAddress = await worker.fetch(
+    new Request("https://staging.example/api/experience/address", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({
+        label: "Home",
+        recipient: "Test Customer",
+        phone: "1234567890",
+        address: "123 Main Street, Unit 1",
+        zone: "dhaka",
+        is_default: false,
+      }),
+    }),
+    env,
+  );
+  assert.equal(firstAddress.status, 200);
+  const afterFirst = await worker.fetch(
+    new Request("https://staging.example/api/experience/profile", { headers: auth }),
+    env,
+  );
+  const firstModel = await afterFirst.json();
+  const home = firstModel.addresses[0];
+  assert.equal(home.is_default, 1);
+  assert.equal(firstModel.profile.delivery_address, home.address);
+  assert.equal(firstModel.profile.phone, home.phone);
+  assert.equal(firstModel.profile.delivery_zone, "dhaka");
+
+  const secondAddress = await worker.fetch(
+    new Request("https://staging.example/api/experience/address", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({
+        label: "Work",
+        recipient: "Test Customer",
+        phone: "+12345678901",
+        address: "456 Work Avenue, Floor 2",
+        zone: "outside",
+        is_default: true,
+      }),
+    }),
+    env,
+  );
+  assert.equal(secondAddress.status, 200);
+  const afterSecond = await worker.fetch(
+    new Request("https://staging.example/api/experience/profile", { headers: auth }),
+    env,
+  );
+  const secondModel = await afterSecond.json();
+  const work = secondModel.addresses.find((address) => address.label === "Work");
+  assert.equal(work.is_default, 1);
+  assert.equal(secondModel.addresses.filter((address) => address.is_default === 1).length, 1);
+  assert.equal(secondModel.profile.delivery_address, work.address);
+  assert.equal(secondModel.profile.delivery_zone, "outside");
+
+  const secondCredential = database.prepare(
+    "SELECT password_hash FROM staging_credentials WHERE user_id=?",
+  ).get(7001).password_hash;
+  database.prepare("INSERT INTO staging_users (id,role,active,fullname) VALUES(?,?,?,?)")
+    .run(7002, "customer", 1, "Other Customer");
+  database.prepare(`INSERT INTO staging_credentials
+    (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+    .run(7002, "other@example.test", secondCredential, "2026-12-14");
+  const otherLogin = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "other@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  const otherToken = otherLogin.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(otherToken);
+  const otherDelete = await worker.fetch(
+    new Request("https://staging.example/api/experience/address-delete", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `bongora_staging_session=${otherToken}`,
+      },
+      body: JSON.stringify({ id: home.id }),
+    }),
+    env,
+  );
+  assert.equal(otherDelete.status, 404);
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_customer_addresses WHERE user_id=?")
+      .get(7001).count,
+    2,
+  );
+
+  await worker.fetch(
+    new Request("https://staging.example/api/experience/address-delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ id: work.id }),
+    }),
+    env,
+  );
+  const afterDelete = await worker.fetch(
+    new Request("https://staging.example/api/experience/profile", { headers: auth }),
+    env,
+  );
+  const deletedModel = await afterDelete.json();
+  assert.equal(deletedModel.addresses.length, 1);
+  assert.equal(deletedModel.addresses[0].is_default, 1);
+  assert.equal(deletedModel.profile.delivery_address, home.address);
+  await worker.fetch(
+    new Request("https://staging.example/api/experience/address-delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ id: home.id }),
+    }),
+    env,
+  );
+  const empty = await worker.fetch(
+    new Request("https://staging.example/api/experience/profile", { headers: auth }),
+    env,
+  );
+  const emptyModel = await empty.json();
+  assert.deepEqual(emptyModel.addresses, []);
+  assert.equal(emptyModel.profile.delivery_address, "");
+  assert.equal(emptyModel.profile.delivery_zone, "outside");
+});
+
+test("customer reviews require delivered purchases and remain author-owned", async () => {
+  const { env, database } = createCatalog();
+  const login = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  const token = login.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(token);
+  const auth = { Cookie: `bongora_staging_session=${token}` };
+  const review = {
+    target_type: "product",
+    target_id: 11,
+    rating: 5,
+    body: "A useful, well-made product.",
+  };
+  const unverified = await worker.fetch(
+    new Request("https://staging.example/api/reviews/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify(review),
+    }),
+    env,
+  );
+  assert.equal(unverified.status, 403);
+
+  database.prepare(`INSERT INTO staging_orders
+    (id,customer_id,customer_name,phone,delivery_address,delivery_zone,payment_method,
+     subtotal_paisa,shipping_paisa,discount_paisa,total_paisa,status,coupon_code,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(8201, 7001, "Test Customer", "", "", "outside", "cod", 12000, 0, 0,
+      12000, "placed", "", "2026-12-14T00:00:00.000Z");
+  database.prepare(`INSERT INTO staging_order_items
+    (id,order_id,product_id,store_id,product_name,variant_id,variant_label,quantity,
+     unit_price_paisa,line_total_paisa,status)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(9201, 8201, 11, 1, "Approved item", 201, "M Blue", 1, 12000, 12000, "placed");
+  database.prepare("UPDATE staging_order_items SET status='delivered' WHERE id=?")
+    .run(9201);
+
+  const saved = await worker.fetch(
+    new Request("https://staging.example/api/reviews/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify(review),
+    }),
+    env,
+  );
+  assert.deepEqual(await saved.json(), { message: "Saved successfully" });
+  const firstReview = database.prepare(
+    "SELECT id FROM catalog_reviews WHERE author_id=? AND target_id=?",
+  ).get(7001, 11);
+  const updated = await worker.fetch(
+    new Request("https://staging.example/api/reviews/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ ...review, rating: 4, body: "Updated after delivery." }),
+    }),
+    env,
+  );
+  assert.equal(updated.status, 200);
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM catalog_reviews WHERE author_id=?")
+      .get(7001).count,
+    1,
+  );
+  assert.equal(
+    database.prepare("SELECT id FROM catalog_reviews WHERE author_id=? AND target_id=?")
+      .get(7001, 11).id,
+    firstReview.id,
+  );
+
+  const publicReviews = await worker.fetch(
+    new Request("https://staging.example/api/reviews?type=product&id=11", {
+      headers: auth,
+    }),
+    env,
+  );
+  const publicBody = await publicReviews.json();
+  assert.equal(publicBody.count, 2);
+  assert.equal(publicBody.average, 4);
+  assert.ok(publicBody.reviews.some((entry) =>
+    entry.fullname === "Test Customer" &&
+    entry.body === "Updated after delivery." &&
+    entry.can_delete === true,
+  ));
+  const profile = await worker.fetch(
+    new Request("https://staging.example/api/experience/profile", { headers: auth }),
+    env,
+  );
+  assert.ok((await profile.json()).reviews.some((entry) => entry.id === firstReview.id));
+
+  const removed = await worker.fetch(
+    new Request("https://staging.example/api/reviews/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ review_id: firstReview.id }),
+    }),
+    env,
+  );
+  assert.equal(removed.status, 200);
+  const afterRemoval = await worker.fetch(
+    new Request("https://staging.example/api/reviews?type=product&id=11", {
+      headers: auth,
+    }),
+    env,
+  );
+  assert.equal((await afterRemoval.json()).count, 1);
+  const republish = await worker.fetch(
+    new Request("https://staging.example/api/reviews/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify(review),
+    }),
+    env,
+  );
+  assert.equal(republish.status, 409);
+});
+
 test("supports staging login, cart, quote, checkout and idempotency", async () => {
-  const { env } = createCatalog();
+  const { env, database } = createCatalog();
   const login = await worker.fetch(
     new Request("https://staging.example/api/staging/login", {
       method: "POST",
@@ -1138,6 +1959,67 @@ test("supports staging login, cart, quote, checkout and idempotency", async () =
   const token = setCookie.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
   assert.ok(token);
   const auth = { Cookie: `bongora_staging_session=${token}` };
+  const me = await worker.fetch(
+    new Request("https://staging.example/api/me", { headers: auth }),
+    env,
+  );
+  assert.deepEqual((await me.json()).user, {
+    id: 7001,
+    fullname: "Test Customer",
+    email: "customer@example.test",
+    role: "customer",
+  });
+
+  const emptyProfile = await worker.fetch(
+    new Request("https://staging.example/api/customer/profile", { headers: auth }),
+    env,
+  );
+  assert.deepEqual((await emptyProfile.json()).profile, {
+    fullname: "Test Customer",
+    email: "customer@example.test",
+    phone: "",
+    delivery_address: "",
+    delivery_zone: "outside",
+  });
+  const saveProfile = await worker.fetch(
+    new Request("https://staging.example/api/customer/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({
+        fullname: "Updated Customer",
+        phone: "+8801700000000",
+        delivery_address: "12 Example Road, Dhaka",
+        delivery_zone: "dhaka",
+      }),
+    }),
+    env,
+  );
+  assert.equal(saveProfile.status, 200);
+  const savedProfile = await worker.fetch(
+    new Request("https://staging.example/api/customer/profile", { headers: auth }),
+    env,
+  );
+  assert.deepEqual((await savedProfile.json()).profile, {
+    fullname: "Updated Customer",
+    email: "customer@example.test",
+    phone: "+8801700000000",
+    delivery_address: "12 Example Road, Dhaka",
+    delivery_zone: "dhaka",
+  });
+
+  const compatibleSignIn = await worker.fetch(
+    new Request("https://staging.example/api/signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(compatibleSignIn.status, 200);
+  assert.equal((await compatibleSignIn.json()).fullname, "Updated Customer");
 
   const cart = await worker.fetch(
     new Request("https://staging.example/api/customer/cart", {
@@ -1192,6 +2074,15 @@ test("supports staging login, cart, quote, checkout and idempotency", async () =
   assert.equal(first.status, 201);
   const firstBody = await first.json();
   assert.equal(firstBody.total_paisa, 17000);
+  assert.equal(firstBody.order_id, 1);
+  assert.equal(
+    database.prepare("SELECT stock FROM catalog_variants WHERE id=201").get().stock,
+    2,
+  );
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_coupon_redemptions").get().count,
+    1,
+  );
 
   const repeated = await worker.fetch(
     new Request("https://staging.example/api/orders/place", {
@@ -1203,24 +2094,554 @@ test("supports staging login, cart, quote, checkout and idempotency", async () =
   );
   assert.equal(repeated.status, 200);
   assert.equal((await repeated.json()).already_placed, true);
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_orders").get().count,
+    1,
+  );
+  assert.equal(
+    database.prepare("SELECT stock FROM catalog_variants WHERE id=201").get().stock,
+    2,
+  );
+
+  const reusedCoupon = await worker.fetch(
+    new Request("https://staging.example/api/orders/place", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({
+        ...orderRequest,
+        request_key: "second_checkout_key_1234",
+      }),
+    }),
+    env,
+  );
+  assert.equal(reusedCoupon.status, 409);
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_orders").get().count,
+    1,
+  );
+
+  const orderList = await worker.fetch(
+    new Request("https://staging.example/api/orders", {
+      headers: auth,
+    }),
+    env,
+  );
+  assert.equal(orderList.status, 200);
+  const order = (await orderList.json()).orders[0];
+  assert.equal(order.id, firstBody.order_id);
+  assert.equal(order.status, "placed");
+  assert.equal(order.items.length, 1);
+  assert.equal(order.items[0].status, "placed");
+  const itemId = order.items[0].id;
 
   const history = await worker.fetch(
-    new Request("https://staging.example/api/orders/history", {
+    new Request(`https://staging.example/api/orders/history?item_id=${itemId}`, {
       headers: auth,
     }),
     env,
   );
   assert.equal(history.status, 200);
-  assert.equal((await history.json()).orders.length, 1);
+  assert.deepEqual((await history.json()).history.map((event) => event.new_status), ["placed"]);
+  const historyWrite = await worker.fetch(
+    new Request(`https://staging.example/api/orders/history?item_id=${itemId}`, {
+      method: "POST",
+      headers: auth,
+    }),
+    env,
+  );
+  assert.equal(historyWrite.status, 405);
+
+  const secondCredential = database.prepare(
+    "SELECT password_hash FROM staging_credentials WHERE user_id=?",
+  ).get(7001).password_hash;
+  database.prepare("INSERT INTO staging_users (id,role,active,fullname) VALUES(?,?,?,?)")
+    .run(7002, "customer", 1, "Other Customer");
+  database.prepare(`INSERT INTO staging_credentials
+    (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+    .run(7002, "other@example.test", secondCredential, "2026-12-14");
+  const otherLogin = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "other@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  const otherToken = otherLogin.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(otherToken);
+  const otherAuth = { Cookie: `bongora_staging_session=${otherToken}` };
+  const otherOrders = await worker.fetch(
+    new Request("https://staging.example/api/orders", { headers: otherAuth }),
+    env,
+  );
+  assert.deepEqual((await otherOrders.json()).orders, []);
+  const otherHistory = await worker.fetch(
+    new Request(`https://staging.example/api/orders/history?item_id=${itemId}`, {
+      headers: otherAuth,
+    }),
+    env,
+  );
+  assert.equal(otherHistory.status, 404);
+  const otherCancel = await worker.fetch(
+    new Request("https://staging.example/api/orders/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...otherAuth },
+      body: JSON.stringify({ item_id: itemId }),
+    }),
+    env,
+  );
+  assert.equal(otherCancel.status, 404);
+
+  const cancel = await worker.fetch(
+    new Request("https://staging.example/api/orders/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ item_id: itemId }),
+    }),
+    env,
+  );
+  assert.equal(cancel.status, 200);
+  assert.equal(
+    database.prepare("SELECT stock FROM catalog_variants WHERE id=201").get().stock,
+    3,
+  );
+  const cancelledOrders = await worker.fetch(
+    new Request("https://staging.example/api/orders", { headers: auth }),
+    env,
+  );
+  const cancelledOrder = (await cancelledOrders.json()).orders[0];
+  assert.equal(cancelledOrder.status, "cancelled");
+  assert.equal(cancelledOrder.subtotal_paisa, 0);
+  assert.equal(cancelledOrder.shipping_paisa, 0);
+  assert.equal(cancelledOrder.total_paisa, 0);
+  const repeatedCancel = await worker.fetch(
+    new Request("https://staging.example/api/orders/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ item_id: itemId }),
+    }),
+    env,
+  );
+  assert.equal(repeatedCancel.status, 409);
+  assert.equal(
+    database.prepare("SELECT stock FROM catalog_variants WHERE id=201").get().stock,
+    3,
+  );
 
   const logout = await worker.fetch(
-    new Request("https://staging.example/api/staging/logout", {
+    new Request("https://staging.example/api/signout", {
       method: "POST",
       headers: auth,
     }),
     env,
   );
   assert.equal(logout.status, 200);
+  const signedOutMe = await worker.fetch(
+    new Request("https://staging.example/api/me", { headers: auth }),
+    env,
+  );
+  assert.equal((await signedOutMe.json()).user, null);
+});
+
+test("accepts legacy PBKDF2 password hashes from the Python account store", async () => {
+  const { env, database } = createCatalog();
+  const salt = Buffer.alloc(16, 7);
+  const digest = pbkdf2Sync("TestPassword123", salt, 600_000, 32, "sha256");
+  database.prepare("UPDATE staging_credentials SET password_hash=? WHERE user_id=?")
+    .run(`pbkdf2_sha256$600000$${salt.toString("hex")}$${digest.toString("hex")}`, 7001);
+
+  const login = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(login.status, 200);
+
+  const invalid = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "WrongPassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(invalid.status, 401);
+});
+
+test("rate-limits staging sign-in by hashed email and client address", async () => {
+  const { env, database } = createCatalog();
+  const makeRequest = () => new Request("https://staging.example/api/signin", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "CF-Connecting-IP": "198.51.100.40",
+    },
+    body: JSON.stringify({
+      email: "customer@example.test",
+      password: "IncorrectPassword123",
+    }),
+  });
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const response = await worker.fetch(makeRequest(), env);
+    assert.equal(response.status, 401);
+  }
+  const blocked = await worker.fetch(makeRequest(), env);
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get("Retry-After"), "900");
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_auth_attempts").get().count,
+    2,
+  );
+  const hashes = database.prepare("SELECT subject_hash FROM staging_auth_attempts").all();
+  assert.equal(hashes.length, 2);
+  assert.ok(hashes.every(({ subject_hash }) => /^[a-f0-9]{64}$/.test(subject_hash)));
+  assert.ok(hashes.every(({ subject_hash }) =>
+    subject_hash !== "customer@example.test" && subject_hash !== "198.51.100.40",
+  ));
+});
+
+test("supports customer signup with atomic PBKDF2 credentials and generic duplicate responses", async () => {
+  const { env, database } = createCatalog();
+  const signupRequest = (overrides = {}) => new Request(
+    "https://staging.example/api/signup",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fullname: "New Customer",
+        email: "newcustomer@example.test",
+        password: "CustomerPassword123",
+        ...overrides,
+      }),
+    },
+  );
+
+  const created = await worker.fetch(signupRequest(), env);
+  assert.equal(created.status, 201);
+  const responseBody = await created.json();
+  assert.deepEqual(responseBody, {
+    message: "Continue with customer Sign In or account recovery.",
+  });
+  assert.equal(created.headers.get("set-cookie"), null);
+
+  const credential = database.prepare(`SELECT c.user_id,c.password_hash,u.role,u.active,u.fullname
+    FROM staging_credentials c JOIN staging_users u ON u.id=c.user_id
+    WHERE c.email=?`).get("newcustomer@example.test");
+  assert.equal(credential.role, "customer");
+  assert.equal(credential.active, 1);
+  assert.equal(credential.fullname, "New Customer");
+  assert.match(
+    credential.password_hash,
+    /^pbkdf2_sha256\$600000\$[a-f0-9]{32}\$[a-f0-9]{64}$/,
+  );
+
+  const signin = await worker.fetch(
+    new Request("https://staging.example/api/signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "newcustomer@example.test",
+        password: "CustomerPassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(signin.status, 200);
+
+  const duplicate = await worker.fetch(signupRequest(), env);
+  assert.equal(duplicate.status, 201);
+  assert.deepEqual(await duplicate.json(), responseBody);
+  assert.equal(database.prepare("SELECT COUNT(*) AS count FROM staging_users").get().count, 2);
+
+  const invalid = await worker.fetch(
+    signupRequest({ fullname: "A", email: "not-an-email", password: "short" }),
+    env,
+  );
+  assert.equal(invalid.status, 400);
+});
+
+test("rate-limits customer account signup by hashed email and client address", async () => {
+  const { env, database } = createCatalog();
+  const makeRequest = () => new Request("https://staging.example/api/signup", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "CF-Connecting-IP": "198.51.100.41",
+    },
+    body: JSON.stringify({
+      fullname: "Existing Customer",
+      email: "customer@example.test",
+      password: "CustomerPassword123",
+    }),
+  });
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const response = await worker.fetch(makeRequest(), env);
+    assert.equal(response.status, 201);
+  }
+  const blocked = await worker.fetch(makeRequest(), env);
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get("Retry-After"), "900");
+  assert.equal(database.prepare("SELECT COUNT(*) AS count FROM staging_users").get().count, 1);
+  const subjects = database.prepare("SELECT subject_hash FROM staging_auth_attempts").all();
+  assert.equal(subjects.length, 2);
+  assert.ok(subjects.every(({ subject_hash }) => /^[a-f0-9]{64}$/.test(subject_hash)));
+});
+
+test("stores seller applications atomically without activating seller accounts", async () => {
+  const { env, database } = createCatalog();
+  env.ASSETS = {
+    async fetch() {
+      return new Response("seller asset", {
+        headers: { "Content-Type": "text/html" },
+      });
+    },
+  };
+  const body = {
+    fullname: "Prospective Seller",
+    email: "seller@example.test",
+    password: "SellerPassword123",
+    shop: "Handmade Goods",
+    phone: "+8801700000000",
+    category: "Handmade",
+    about: "A small handmade goods shop.",
+  };
+  const request = () => new Request("https://staging.example/api/seller-register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  const response = await worker.fetch(request(), env);
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), {
+    message: "Continue with Seller Sign In or account recovery. Eligible applications require marketplace approval.",
+  });
+  const application = database.prepare(`SELECT u.role,u.active,a.shop,a.phone,a.category,
+    a.about,a.status FROM staging_seller_applications a
+    JOIN staging_users u ON u.id=a.user_id`).get();
+  assert.deepEqual({ ...application }, {
+    role: "seller_pending",
+    active: 1,
+    shop: "Handmade Goods",
+    phone: "+8801700000000",
+    category: "Handmade",
+    about: "A small handmade goods shop.",
+    status: "pending",
+  });
+  assert.equal(database.prepare("SELECT COUNT(*) AS count FROM staging_users").get().count, 2);
+
+  const signIn = await worker.fetch(
+    new Request("https://staging.example/api/seller-signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: body.email, password: body.password }),
+    }),
+    env,
+  );
+  assert.equal(signIn.status, 200);
+  const token = signIn.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(token);
+  const status = await worker.fetch(
+    new Request("https://staging.example/api/seller-status", {
+      headers: { Cookie: `bongora_staging_session=${token}` },
+    }),
+    env,
+  );
+  assert.equal(status.status, 200);
+  const statusBody = await status.json();
+  assert.deepEqual(
+    {
+      shop: statusBody.application.shop,
+      status: statusBody.application.status,
+    },
+    { shop: body.shop, status: "pending" },
+  );
+
+  const pendingPage = await worker.fetch(
+    new Request("https://staging.example/seller-pending.html", {
+      headers: { Cookie: `bongora_staging_session=${token}` },
+    }),
+    env,
+  );
+  assert.equal(pendingPage.status, 200);
+  assert.equal(pendingPage.headers.get("cache-control"), "private, no-store");
+  assert.equal(pendingPage.headers.get("x-robots-tag"), "noindex, nofollow");
+  const anonymousPage = await worker.fetch(
+    new Request("https://staging.example/seller-pending.html"),
+    env,
+  );
+  assert.equal(anonymousPage.status, 302);
+  assert.match(anonymousPage.headers.get("location"), /\/seller-signin\.html\?next=/);
+  const sellerSignInPage = await worker.fetch(
+    new Request("https://staging.example/seller-signin.html"),
+    env,
+  );
+  assert.equal(sellerSignInPage.status, 200);
+  assert.equal(sellerSignInPage.headers.get("cache-control"), "private, no-store");
+  assert.equal(sellerSignInPage.headers.get("x-robots-tag"), "noindex, nofollow");
+
+  const customerSignIn = await worker.fetch(
+    new Request("https://staging.example/api/seller-signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(customerSignIn.status, 403);
+
+  const duplicate = await worker.fetch(request(), env);
+  assert.equal(duplicate.status, 201);
+  assert.deepEqual(await duplicate.json(), {
+    message: "Continue with Seller Sign In or account recovery. Eligible applications require marketplace approval.",
+  });
+  assert.equal(database.prepare("SELECT COUNT(*) AS count FROM staging_seller_applications").get().count, 1);
+
+  const invalid = await worker.fetch(
+    new Request("https://staging.example/api/seller-register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, phone: "123" }),
+    }),
+    env,
+  );
+  assert.equal(invalid.status, 400);
+});
+
+test("rolls back the entire staging checkout when a stock write fails", async () => {
+  const { env, database } = createCatalog();
+  const login = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  const token = login.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(token);
+  const previousError = console.error;
+  console.error = () => {};
+  database.exec(`CREATE TRIGGER fail_variant_stock_update
+    BEFORE UPDATE OF stock ON catalog_variants
+    BEGIN SELECT RAISE(ABORT, 'test stock write failure'); END`);
+
+  let response;
+  try {
+    response = await worker.fetch(
+      new Request("https://staging.example/api/orders/place", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: `bongora_staging_session=${token}`,
+        },
+        body: JSON.stringify({
+          items: [{ id: 11, quantity: 1, variant_id: 201 }],
+          delivery_confirmed: true,
+          customer_name: "Test Customer",
+          phone: "+8801700000000",
+          delivery_address: "Test staging address",
+          delivery_zone: "dhaka",
+          payment_method: "cod",
+          coupon_code: "SAVE10",
+          request_key: "atomic_checkout_key_1234",
+        }),
+      }),
+      env,
+    );
+  } finally {
+    console.error = previousError;
+  }
+
+  assert.equal(response.status, 503);
+  assert.equal(database.prepare("SELECT COUNT(*) AS count FROM staging_orders").get().count, 0);
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_order_items").get().count,
+    0,
+  );
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_order_request_keys").get().count,
+    0,
+  );
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_coupon_redemptions").get().count,
+    0,
+  );
+  assert.equal(
+    database.prepare("SELECT value FROM staging_order_sequences WHERE name='orders'").get().value,
+    0,
+  );
+});
+
+test("does not expose customer order history to seller accounts", async () => {
+  const { env, database } = createCatalog();
+  database.prepare("UPDATE staging_users SET role='seller' WHERE id=?").run(7001);
+  const customerSignIn = await worker.fetch(
+    new Request("https://staging.example/api/signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(customerSignIn.status, 403);
+
+  const login = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  const token = login.headers.get("set-cookie")
+    ?.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(token);
+
+  const response = await worker.fetch(
+    new Request("https://staging.example/api/orders/history", {
+      headers: { Cookie: `bongora_staging_session=${token}` },
+    }),
+    env,
+  );
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "Customer login required" });
+  const profile = await worker.fetch(
+    new Request("https://staging.example/api/customer/profile", {
+      headers: { Cookie: `bongora_staging_session=${token}` },
+    }),
+    env,
+  );
+  assert.equal(profile.status, 403);
 });
 
 test("surfaces database failures as unavailable instead of an empty catalog", async () => {
