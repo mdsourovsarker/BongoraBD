@@ -73,10 +73,14 @@ definitions and private-media controls.
 
 ### Object storage
 
-- R2 public bucket: approved product/store/category assets.
-- R2 private delivery: KYC and sensitive documents.
-- Public objects require stable names and CDN-friendly cache behavior.
-- Private objects require authenticated Worker delivery and no public bucket URL.
+- R2 was declined by the owner; do not activate or create an R2 subscription or
+  bucket.
+- Public media may use Workers Static Assets only after reviewing source
+  content, payload size and deployment limits. The current local export has no
+  media references.
+- Private KYC/sensitive documents remain blocked until an alternative
+  owner-approved storage provider supports authenticated delivery.
+- Do not use D1/KV as an unreviewed substitute for object storage.
 
 ### Cache
 
@@ -96,7 +100,7 @@ definitions and private-media controls.
 
 1. Add TypeScript/Workers tooling and staging configuration.
 2. Add D1 binding names and migration directories.
-3. Add R2 public/private bindings.
+3. Keep R2 disabled and document the public-media and private-storage blocker.
 4. Add local unit/API tests.
 5. Do not connect production credentials.
 
@@ -127,7 +131,8 @@ definitions and private-media controls.
 
 1. Port sale snapshots and financial entries.
 2. Port refunds, payouts and independent approvals.
-3. Port private-media metadata and authorized delivery.
+3. Keep private-media delivery disabled until an approved storage provider is
+   selected; preserve authorization requirements.
 4. Run audit and reauthentication tests.
 
 ### Milestone 7: Shadow and cutover rehearsal
@@ -173,14 +178,17 @@ paths keep their non-browser 404 behavior.
 The product metadata read returns canonical paths, SEO
 overrides/templates, Open Graph fields and Product JSON-LD for approved
 products. Canonical product paths render a read-only HTML page; known historical
-slugs redirect with 301. Public media delivery uses a D1 manifest allowlist and
-an optional R2 binding, revalidating current product/store/category visibility
-for every object name. The exporter lists only validated public media references
-and a separate helper can copy only those names to a local folder; no upload or
-local media copy has been run. Product purchases remain disabled. Local-only
-export and SQL preparation preserve current/old slugs and public SEO fields, but
-no import has been run. There is no production binding, secret, route mapping or
-deployment.
+slugs redirect with 301. Public media has no configured source; no object is
+served while the approved media reference is absent. R2 remains disabled at the
+owner's request, and the current local export has no media references. Product
+purchases remain staging-only. A read-only catalog export found 41 public
+categories and no stores, products, articles, reviews or media; customer review
+data is excluded by default. The 41 source categories were imported into
+staging and verified; no account or review data was imported. A separate
+staging-only seed adds one clearly labeled synthetic store, four demo products
+and four variants for UI/flow testing; remote verification confirms these are
+the only store and product rows. They are not real inventory and must be
+removed before importing a real catalog.
 
 Migration `0010_staging_transaction_projection.sql` adds disposable D1
 projections for account state, sessions and reauthentication, customer carts,
@@ -196,10 +204,11 @@ and enforce coupon eligibility/redemption limits. The Worker now batches order
 creation, item snapshots, stock changes, request-key insertion and coupon
 redemption atomically. Idempotent retries are resolved before quote validation,
 and order history is customer-only until seller/admin workflows are migrated.
-The staging status endpoint requires migrations 0010-0020 and distinguishes
+The staging status endpoint requires migrations 0010-0021 and distinguishes
 schema-only finance/private-media work from implemented APIs. The local suite
-passes 34/34 tests and typecheck passes. After installing the Microsoft VC++
-x64 runtime and restarting Windows, local D1 migrations applied successfully;
+passes 41/41 tests, typecheck passes, and Wrangler dry-run bundles successfully.
+After installing the Microsoft VC++ x64 runtime and restarting Windows, local
+D1 migrations applied successfully;
 `wrangler dev --local` started and `/healthz` returned HTTP 200. These checks do
 not validate remote D1/R2 or production. Wrangler browser login is now
 authenticated (`wrangler whoami` succeeded). Initial read-only inventory found
@@ -208,11 +217,9 @@ empty `bongora-catalog-staging` D1 database was created in APAC and the
 Wrangler binding was updated. Local migrations and a Wrangler dry-run passed
 with that binding. After separate approval, remote D1 migrations were applied;
 `wrangler d1 migrations list CATALOG --remote` reports no migrations to apply.
-No production data has been written. R2 setup is paused because Cloudflare
-requires a subscription accepting usage-based charges beyond free limits and
-possible payment preauthorization; the owner declined this subscription, so no
-R2 subscription or bucket was created. Existing SQLite user credentials have
-not been exported or imported.
+No production data has been written. The owner declined R2, so no R2
+subscription or bucket was created. Existing SQLite user credentials have not
+been exported or imported.
 
 Migration `0013_customer_session_api.sql` adds the customer display name field.
 The Worker supports customer-only `/api/signup`, `/api/signin`, `/api/signout`
@@ -291,5 +298,6 @@ The catalog exporter defaults to excluding customer review names and free text.
 Do not include those fields in a Cloudflare transfer without explicit owner
 approval; no account or review data has been imported. The read-only local
 catalog export contained 41 categories and no active stores/products, articles,
-reviews or media. Those categories alone were imported into the empty staging
-D1 and verified; no other local catalog rows were present to transfer.
+reviews or media. Those categories alone were imported from the source; a
+separate staging seed provides synthetic demo listings. No other local catalog
+rows were present to transfer.

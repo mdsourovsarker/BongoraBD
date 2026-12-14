@@ -3869,7 +3869,7 @@ const worker = {
     if (url.pathname === "/api/staging/login") {
       if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
       try {
-        return await stagingLogin(request, env.CATALOG);
+        return await stagingLogin(request, env.CATALOG, "customer");
       } catch (error) {
         if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
         console.error("Staging login failed", error);

@@ -2,6 +2,35 @@
 
 Last updated: 2026-12-14
 
+## Cloudflare staging demo catalog — COMPLETED — 2026-12-14
+
+- Added a staging-only, rerunnable SQL seed for one explicitly synthetic demo
+  store and four demo products across existing categories. Names/descriptions
+  state that listings are staging-only and must not be fulfilled; no images or
+  real inventory were added.
+- Added a regression test that applies the seed twice and verifies the products
+  appear through the public product API. Applied it to remote staging and
+  verified 41 categories, one demo store, four demo products, four variants,
+  and zero reviews/articles/media. No production data was changed.
+- Verification: `npm test` passed 41/41, typecheck passed, and
+  `git diff --check` passed.
+
+## Cloudflare auth boundary and migration documentation — COMPLETED — 2026-12-14
+
+- Restricted generic staging login to customer accounts, so future admin roles
+  cannot obtain a session through the customer endpoint. Seller sign-in remains
+  on its dedicated route. Added regression coverage for admin rejection and
+  confirmed seller order-history isolation through seller sign-in.
+- Corrected the Cloudflare README and migration plan to reflect the actual
+  staging import (41 categories only), the owner's no-R2 decision, and the
+  current media/data-parity blockers.
+- Verification: `npm test` passed 40/40, typecheck passed, and Wrangler
+  `deploy --dry-run` bundled successfully. No deployment or production change
+  was made.
+- No source files were deleted: legacy Python/data files remain the behavior
+  baseline, and no other project files were confirmed as disposable. Temporary
+  catalog export/SQL files had already been removed.
+
 ## Cloudflare customer signup slice — COMPLETED — 2026-12-14
 
 - Added staging-only `POST /api/signup` with input validation, 15-minute
@@ -71,15 +100,14 @@ Last updated: 2026-12-14
   Added parent-first category import ordering with missing-parent/cycle checks.
 - Read-only local export contained 41 categories and zero active stores,
   products, articles, reviews or media. Imported only those 41 public
-  categories into the previously empty remote staging D1; verification confirms
-  the other five catalog tables remain empty. No account/review data was moved.
-- Export and SQL intermediate files remain local-only and are ignored; they
-  will be removed after validation. Full public catalog parity is blocked on
-  the source DB having no active stores/products/articles/media.
-- Latest migration-tool validation: `npm test` passed 39/39 and typecheck
-  passed. The idempotent staging import reported 124 rows written; a separate
-  read-only query verified 41 categories and zero rows in stores, products,
-  reviews, articles and the media manifest.
+  categories into remote staging; no account/review data was moved. A separate
+  synthetic seed now supplies the demo store/products; it is not source data.
+- Export and SQL intermediate files are local-only and ignored; the temporary
+  files used for the staging import were removed. Full public catalog parity is
+  blocked on the source DB having no active stores/products/articles/media.
+- Latest migration-tool validation: `npm test` passed 41/41 and typecheck
+  passed. Remote verification confirms 41 categories, one demo store, four
+  demo products and four variants; reviews, articles and media remain empty.
 
 ## Cloudflare staging checkout reliability — COMPLETED — 2026-12-14
 

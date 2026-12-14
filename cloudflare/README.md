@@ -33,20 +33,27 @@ npm run dev
 ```
 
 The local D1 database remains empty until an owner intentionally runs the
-documented local import. Do not import `backend/bongora.sqlite3` directly.
+documented local import. The remote staging D1 contains the 41 categories noted
+below. Do not import `backend/bongora.sqlite3` directly.
 Remote migrations must target the owner-approved staging database; never run
 them against production without an explicit production migration procedure.
 On Windows, ensure the Microsoft VC++ x64 runtime is installed and restart if it
 was just installed. Local migrations and `wrangler dev --local` were verified
 after that restart. The remote staging schema is migrated and contains the
-41 public catalog categories exported from the local database; it has no
-stores, products, reviews, articles or media. No production data or deployment
-has been tested.
+41 public catalog categories exported from the local database and a separate
+synthetic demo store with four demo products for staging tests. There are no
+source-backed store/product rows, reviews, articles or media. No production data
+or deployment has been tested.
 
 The public-catalog exporter omits customer reviews by default because their
 display names and free text can contain personal information. Only use
 `--include-public-reviews` after the owner has explicitly approved that data
 transfer.
+
+The owner declined R2. Do not create an R2 subscription or bucket. Public media
+has not been transferred; the current local export contains no media references.
+Private document delivery remains unavailable until an alternative secure
+storage provider is explicitly selected.
 
 ## GitHub validation
 
@@ -60,8 +67,9 @@ data migration and release-readiness gates pass.
 - Worker Static Assets serves customer sign-in/signup, cart, orders, profile,
   wishlist and notifications pages, plus the public seller application page and
   required static files.
-  Private pages require an active customer session; seller/admin pages are
-  dashboards are intentionally not served. Existing `.html` paths are retained.
+  Private customer pages require an active customer session, and the seller
+  application-status page requires a seller session. Seller/admin dashboards
+  are intentionally not served. Existing `.html` paths are retained.
 - `GET`/`HEAD /healthz`: Worker liveness only; it does not claim D1 readiness.
 - `GET`/`HEAD /api/products`: at most 1,000 approved products from active stores.
 - `GET`/`HEAD /api/product?id={id}`: one approved product, or `null` when not
@@ -105,9 +113,10 @@ data migration and release-readiness gates pass.
 - `GET`/`HEAD /api/reviews?id={id}&type={product|seller}`: public reviews for
   an approved product or active seller. Anonymous callers cannot delete reviews.
 - `POST /api/staging/login` and `/api/staging/logout`: staging-only customer
-  session endpoints. Login verifies both the staging PBKDF2 format and the
-  existing Python `pbkdf2_sha256` format; this does not mean local accounts have
-  been exported or imported.
+  session endpoints. The generic staging login rejects non-customer roles;
+  seller accounts must use `/api/seller-signin`. Login verifies both the staging
+  PBKDF2 format and the existing Python `pbkdf2_sha256` format; this does not
+  mean local accounts have been exported or imported.
 - `POST /api/signup`: customer-only account creation with legacy-compatible
   PBKDF2 hashing, generic duplicate-email responses and hashed-subject rate
   limiting. Accounts are not automatically signed in.
@@ -159,31 +168,44 @@ live providers or production data. The response fields follow the existing
 public catalog API. Amounts remain integer paisa.
 The metadata API returns canonical and image paths; the product page resolves
 its canonical URL against the request origin. Promotion pricing is not included.
-Product images are served only when a public R2 bucket binding is configured;
-otherwise a clear placeholder is shown. Public pages remain read-only; the COD
-checkout routes are isolated to the staging projection and are not live purchase
-functionality.
+Product images are served only when a configured media source is available;
+currently no media source is configured, so a clear placeholder is shown.
+Public pages remain read-only; the COD checkout routes are isolated to the
+staging projection and are not live purchase functionality.
 
 ## Data projection and local import preparation
 
-The local D1 schema uses `catalog_products` and `catalog_stores` rather than
-reusing production table names. The local exporter/import-preparation tools map
-legacy seller account suspension to `catalog_stores.active`, preserve IDs and
-public fields, map categories, product images/alts, discovery brands/current
-and historical slugs, SEO templates/overrides, active variants and public
-reviews, and never write back into the existing SQLite database.
-`tools/export_catalog.py` opens the legacy SQLite database read-only
-and emits public catalog/storefront fields; `tools/catalog_to_sql.py` converts
-that JSON stream into ID-based upserts for the local D1 schema. This prepares an
-import file but does not execute it, clear stale records, or touch a remote
-database. Review generated SQL and use a fresh, disposable local D1 database
-before importing. A partially completed import can be rerun safely, but later
-source deletions require a fresh projection or a separately reviewed cleanup.
-The media manifest contains names/content types only, not image bytes.
+The D1 schema uses `catalog_products` and `catalog_stores` rather than reusing
+production table names. `tools/export_catalog.mjs` opens the legacy SQLite
+database read-only and exports public categories/products/articles and
+validated media references. It omits customer reviews by default because those
+include customer names and free text. `tools/catalog_to_sql.mjs` converts the
+JSON export into ID-based upserts and orders categories parent-first. The local
+export contained 41 categories and no stores, products, articles, reviews or
+media. Those 41 categories were imported from the source into the remote
+staging D1. A separate staging-only seed adds one synthetic store, four demo
+products and four variants; these are not source-backed inventory. Reviews,
+articles and media remain empty. No account data was exported. Generated SQL
+does not clear stale records; source deletions require a fresh projection or a
+separately reviewed cleanup. The media manifest contains names/content types
+only, not image bytes.
 Published journal articles and historical article slugs are included in the
 read-only catalog export and local SQL preparation. Hidden articles are excluded.
 The local projection does not remove stale article rows; use a fresh, disposable
 local D1 database for an import, as with the rest of the catalog projection.
+
+The source database has no product/store rows. For staging UI and flow testing
+only, `tools/seed_staging_demo_catalog.sql` adds one clearly labeled synthetic
+store and four demo products (without images). Apply it only to the remote
+staging D1; it is not an export of real inventory and must never be applied to
+production:
+
+```powershell
+npm.cmd exec -- wrangler d1 execute CATALOG --remote --file .\tools\seed_staging_demo_catalog.sql
+```
+
+The seed uses reserved high IDs and `INSERT OR IGNORE`, so it is safe to rerun.
+Remove these demo rows from staging before importing a real catalog.
 
 From `cloudflare/`, prepare and apply only to the local D1 database:
 
@@ -193,35 +215,28 @@ npm.cmd run catalog:sql -- --input .\catalog-export.json --output .\catalog-impo
 npm.cmd exec wrangler d1 execute CATALOG --local --file .\catalog-import.sql
 ```
 
-The export command is read-only, but the second command changes local D1 data.
-Keep the generated SQL out of version control; the import is not part of routine
-tests and has not been run as part of this migration work.
+The first two commands only create local export/SQL files; the third changes
+local D1 data. Keep generated files out of version control. The local import
+command is only for disposable local D1 databases; remote imports require their
+own review and verification.
 
-After reviewing the generated manifest and if the matching R2 object keys have
-already been uploaded to a disposable bucket, configure the `PUBLIC_MEDIA` R2
-binding in a local-only Wrangler config. R2 bindings cannot be set in a vars
-file. Then copy only listed public images:
-
-```powershell
-npm.cmd run catalog:media-copy -- --catalog-json .\catalog-export.json --output-dir .\public-media
-```
-
-This tool copies files locally only; it performs no R2 upload. The local copies
-must then be reviewed and uploaded separately to the disposable bucket before
-the binding can serve them. Do not copy `backend/uploads/` wholesale. Do not
-configure production R2 credentials or run this against a live bucket without
-separate approval.
+`catalog:media-copy` copies only manifest-listed public media into a local
+folder and performs no upload. It is not currently used because the local export
+has no media references and the owner declined R2. Do not copy
+`backend/uploads/` wholesale. Do not upload images or private documents to a
+third-party provider without explicit approval.
 
 ## Deployment safety
 
 `workers_dev` is disabled and the staging config has no production route. Its
-D1 ID is still a placeholder, and it has no R2 binding or production secrets.
+D1 binding targets the owner-approved staging database; it has no R2 binding,
+production route or production secrets.
 Do not run `wrangler deploy` until a separate production config has verified
 account resources, migrations, data comparison and rollback controls. A
 dry-run only bundles code; it does not validate account resources or production
 behavior.
 
-The owner authorized production cutover on 2026-12-14. No live deployment, DNS
-change, D1/R2 operation or production data import has been performed. The
-authorization does not bypass the migration stop conditions or feature-parity
-and rollback gates.
+Production cutover was authorized on 2026-12-14 but remains gated. No live
+deployment, DNS change or production data import has been performed. The
+staging D1 has the 41 public categories noted above. Authorization does not
+bypass migration stop conditions, feature parity or rollback gates.

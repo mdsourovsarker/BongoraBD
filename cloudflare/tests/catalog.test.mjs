@@ -2281,6 +2281,45 @@ test("accepts legacy PBKDF2 password hashes from the Python account store", asyn
   assert.equal(invalid.status, 401);
 });
 
+test("generic staging sign-in cannot create admin sessions", async () => {
+  const { env, database } = createCatalog();
+  const customerCredential = database
+    .prepare("SELECT password_hash,updated_at FROM staging_credentials WHERE user_id=7001")
+    .get();
+  const adminUser = database
+    .prepare(`INSERT INTO staging_users(role,active,revision,fullname)
+      VALUES('admin',1,0,'Staging Administrator')`)
+    .run();
+  database.prepare(`INSERT INTO staging_credentials(user_id,email,password_hash,updated_at)
+    VALUES(?,?,?,?)`)
+    .run(
+      adminUser.lastInsertRowid,
+      "admin@example.test",
+      customerCredential.password_hash,
+      customerCredential.updated_at,
+    );
+
+  for (const route of ["/api/staging/login", "/api/seller-signin"]) {
+    const response = await worker.fetch(
+      new Request(`https://staging.example${route}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "admin@example.test",
+          password: "TestPassword123",
+        }),
+      }),
+      env,
+    );
+    assert.equal(response.status, 403);
+  }
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_sessions WHERE user_id=?")
+      .get(adminUser.lastInsertRowid).count,
+    0,
+  );
+});
+
 test("rate-limits staging sign-in by hashed email and client address", async () => {
   const { env, database } = createCatalog();
   const makeRequest = () => new Request("https://staging.example/api/signin", {
@@ -2613,7 +2652,7 @@ test("does not expose customer order history to seller accounts", async () => {
   assert.equal(customerSignIn.status, 403);
 
   const login = await worker.fetch(
-    new Request("https://staging.example/api/staging/login", {
+    new Request("https://staging.example/api/seller-signin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -2683,4 +2722,35 @@ test("enforces catalog foreign keys and money/stock constraints", () => {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(21, 1, "Invalid", "Books", "Description", 0, 1, "2026-01-04"),
   );
+});
+
+test("staging demo seed creates clearly labeled public products and is rerunnable", async () => {
+  const { database, env } = createCatalog();
+  const seedSql = readFileSync(
+    new URL("../tools/seed_staging_demo_catalog.sql", import.meta.url),
+    "utf8",
+  );
+  database.exec(seedSql);
+  database.exec(seedSql);
+
+  const products = database
+    .prepare(`SELECT p.id,p.name,p.description,p.category,p.stock,p.price_paisa
+      FROM catalog_products p JOIN catalog_stores s ON s.id=p.store_id
+      WHERE p.id BETWEEN 900000001 AND 900000004
+        AND p.status='approved' AND s.active=1
+      ORDER BY p.id`)
+    .all();
+  assert.equal(products.length, 4);
+  assert.ok(products.every((product) => product.name.startsWith("DEMO ONLY -")));
+  assert.ok(products.every((product) => product.description.includes("Synthetic staging data only")));
+
+  const response = await worker.fetch(
+    new Request("https://staging.example/api/product?id=900000001"),
+    env,
+  );
+  assert.equal(response.status, 200);
+  const { product } = await response.json();
+  assert.equal(product.name, "DEMO ONLY - Cotton Panjabi (Staging)");
+  assert.equal(product.image_name, null);
+  assert.equal(product.variants.length, 2);
 });
