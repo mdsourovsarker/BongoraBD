@@ -1,5 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { idempotentInsert } from "./migration_tools.mjs";
+import { idempotentInsert, orderCategories } from "./migration_tools.mjs";
 
 function emit(payload) {
   if (payload.format_version !== 3) throw new Error("Unsupported catalog export format");
@@ -16,7 +16,7 @@ function emit(payload) {
   for (const store of payload.stores) {
     statements.push(idempotentInsert("catalog_stores", ["id", "name", "seller_code", "active", "category", "about", "created_at", "avatar", "banner"], ["id", "name", "seller_code", "active", "category", "about", "created_at", "avatar", "banner"].map((key) => store[key]), ["id"]));
   }
-  for (const category of payload.categories) {
+  for (const category of orderCategories(payload.categories)) {
     statements.push(idempotentInsert("catalog_categories", ["id", "name", "description", "icon", "position", "visible", "parent_id", "image_name"], ["id", "name", "description", "icon", "position", "visible", "parent_id", "image_name"].map((key) => category[key]), ["id"]));
   }
   for (const product of payload.products) {

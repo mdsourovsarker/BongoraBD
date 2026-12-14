@@ -38,8 +38,15 @@ Remote migrations must target the owner-approved staging database; never run
 them against production without an explicit production migration procedure.
 On Windows, ensure the Microsoft VC++ x64 runtime is installed and restart if it
 was just installed. Local migrations and `wrangler dev --local` were verified
-after that restart; the remote staging schema is migrated, but no production
-data or deployment has been tested.
+after that restart. The remote staging schema is migrated and contains the
+41 public catalog categories exported from the local database; it has no
+stores, products, reviews, articles or media. No production data or deployment
+has been tested.
+
+The public-catalog exporter omits customer reviews by default because their
+display names and free text can contain personal information. Only use
+`--include-public-reviews` after the owner has explicitly approved that data
+transfer.
 
 ## GitHub validation
 

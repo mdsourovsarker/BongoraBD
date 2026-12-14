@@ -286,3 +286,10 @@ The GitHub Actions validation workflow runs tests, typecheck and Wrangler
 dry-run on pushes and pull requests to `main`; it does not deploy or change DNS.
 Production auto-deployment must wait for workflow parity, privacy-reviewed data
 import, rollback rehearsal and explicit production cutover readiness.
+
+The catalog exporter defaults to excluding customer review names and free text.
+Do not include those fields in a Cloudflare transfer without explicit owner
+approval; no account or review data has been imported. The read-only local
+catalog export contained 41 categories and no active stores/products, articles,
+reviews or media. Those categories alone were imported into the empty staging
+D1 and verified; no other local catalog rows were present to transfer.

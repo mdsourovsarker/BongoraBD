@@ -42,6 +42,32 @@ export function fallbackSlug(value) {
   return slug || "product";
 }
 
+export function orderCategories(categories) {
+  const remaining = new Map(categories.map((category) => [category.id, category]));
+  if (remaining.size !== categories.length) {
+    throw new Error("Duplicate category ID in catalog export");
+  }
+  for (const category of categories) {
+    if (category.parent_id !== null && !remaining.has(category.parent_id)) {
+      throw new Error(`Missing parent category ${category.parent_id}`);
+    }
+  }
+
+  const ordered = [];
+  while (remaining.size) {
+    const ready = [...remaining.values()].filter(
+      (category) =>
+        category.parent_id === null || !remaining.has(category.parent_id),
+    );
+    if (!ready.length) throw new Error("Category hierarchy contains a cycle");
+    for (const category of ready) {
+      ordered.push(category);
+      remaining.delete(category.id);
+    }
+  }
+  return ordered;
+}
+
 export function validatePublicMediaName(name) {
   if (typeof name !== "string") return false;
   return /^[a-f0-9]{32}\.(png|jpg|jpeg|webp)$/.test(name);

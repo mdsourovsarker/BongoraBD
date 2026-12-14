@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { resolve, extname, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { writeFile } from "node:fs/promises";
 import { fallbackSlug, validatePublicMediaName, PUBLIC_MEDIA_TYPES } from "./migration_tools.mjs";
 
@@ -11,7 +11,29 @@ const DEFAULT_SEO = {
   description: "Shop {name} in {category} on BongoraBD. Price: BDT {price}. Sold by {seller}.",
 };
 
-export function exportCatalog(databasePath = DEFAULT_DATABASE) {
+export function exportPublicReviews(database, includePublicReviews = false) {
+  if (!includePublicReviews) return [];
+  return database.prepare(`
+    SELECT r.id,r.target_type,r.target_id,u.fullname,r.rating,r.body,r.created_at,r.deleted_at
+    FROM customer_reviews r
+    LEFT JOIN users u ON u.id=r.author_id
+    WHERE r.deleted_at IS NULL AND (
+      (r.target_type='product' AND EXISTS (
+        SELECT 1 FROM products p JOIN stores s ON s.id=p.store_id
+        LEFT JOIN account_states a ON a.user_id=s.user_id
+        WHERE p.id=r.target_id AND p.status='approved' AND COALESCE(a.active,1)=1))
+      OR (r.target_type='seller' AND EXISTS (
+        SELECT 1 FROM stores s LEFT JOIN account_states a ON a.user_id=s.user_id
+        WHERE s.id=r.target_id AND COALESCE(a.active,1)=1))
+    )
+    ORDER BY r.id
+  `).all();
+}
+
+export function exportCatalog(
+  databasePath = DEFAULT_DATABASE,
+  { includePublicReviews = false } = {},
+) {
   const database = new DatabaseSync(databasePath, { readOnly: true });
   try {
     const tableRows = database.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
@@ -123,21 +145,7 @@ export function exportCatalog(databasePath = DEFAULT_DATABASE) {
       });
     }
 
-    const reviews = database.prepare(`
-      SELECT r.id,r.target_type,r.target_id,u.fullname,r.rating,r.body,r.created_at,r.deleted_at
-      FROM customer_reviews r
-      LEFT JOIN users u ON u.id=r.author_id
-      WHERE r.deleted_at IS NULL AND (
-        (r.target_type='product' AND EXISTS (
-          SELECT 1 FROM products p JOIN stores s ON s.id=p.store_id
-          LEFT JOIN account_states a ON a.user_id=s.user_id
-          WHERE p.id=r.target_id AND p.status='approved' AND COALESCE(a.active,1)=1))
-        OR (r.target_type='seller' AND EXISTS (
-          SELECT 1 FROM stores s LEFT JOIN account_states a ON a.user_id=s.user_id
-          WHERE s.id=r.target_id AND COALESCE(a.active,1)=1))
-      )
-      ORDER BY r.id
-    `).all();
+    const reviews = exportPublicReviews(database, includePublicReviews);
 
     const articles = database.prepare("SELECT record_id,title,body,slug,published_at FROM public_articles WHERE visible=1 ORDER BY published_at DESC,record_id DESC").all()
       .map((article) => ({
@@ -162,9 +170,13 @@ export function exportCatalog(databasePath = DEFAULT_DATABASE) {
 
 const args = process.argv.slice(2);
 const outputIndex = args.indexOf("--output");
-if (import.meta.url === `file://${process.argv[1].replaceAll("\\", "/")}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const databaseIndex = args.indexOf("--database");
-  const payload = exportCatalog(databaseIndex >= 0 ? resolve(args[databaseIndex + 1]) : DEFAULT_DATABASE);
+  const includePublicReviews = args.includes("--include-public-reviews");
+  const payload = exportCatalog(
+    databaseIndex >= 0 ? resolve(args[databaseIndex + 1]) : DEFAULT_DATABASE,
+    { includePublicReviews },
+  );
   const json = JSON.stringify(payload, null, 2);
   if (outputIndex >= 0) await writeFile(args[outputIndex + 1], json + "\n", "utf8");
   else process.stdout.write(json + "\n");

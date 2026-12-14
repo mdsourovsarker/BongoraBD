@@ -56,6 +56,23 @@ Last updated: 2026-12-14
 - Production auto-deployment remains gated on parity, data migration, rollback
   rehearsal and explicit production readiness. No live service was changed.
 
+## Cloudflare public catalog data — IN PROGRESS — 2026-12-14
+
+- Fixed Windows CLI detection in the read-only catalog exporter and added a
+  privacy-safe default that omits customer reviews (names and free text).
+  Added parent-first category import ordering with missing-parent/cycle checks.
+- Read-only local export contained 41 categories and zero active stores,
+  products, articles, reviews or media. Imported only those 41 public
+  categories into the previously empty remote staging D1; verification confirms
+  the other five catalog tables remain empty. No account/review data was moved.
+- Export and SQL intermediate files remain local-only and are ignored; they
+  will be removed after validation. Full public catalog parity is blocked on
+  the source DB having no active stores/products/articles/media.
+- Latest migration-tool validation: `npm test` passed 39/39 and typecheck
+  passed. The idempotent staging import reported 124 rows written; a separate
+  read-only query verified 41 categories and zero rows in stores, products,
+  reviews, articles and the media manifest.
+
 ## Cloudflare staging checkout reliability — COMPLETED — 2026-12-14
 
 - Added migration `0012_atomic_staging_checkout.sql` with a transactional order
