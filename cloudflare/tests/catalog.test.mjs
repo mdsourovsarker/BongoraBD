@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
-import { pbkdf2Sync, randomBytes } from "node:crypto";
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
 import worker from "../src/index.ts";
 
 class LocalPreparedStatement {
@@ -160,6 +160,24 @@ function createCatalog() {
   database.exec(
     readFileSync(new URL("../migrations/0021_staging_seller_applications.sql", import.meta.url), "utf8"),
   );
+  database.exec(
+    readFileSync(new URL("../migrations/0022_staging_admin_mfa.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0023_staging_recovery_support_finance.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0024_catalog_product_moderation.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0025_staging_homepage_content.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0026_store_identity_change_requests.sql", import.meta.url), "utf8"),
+  );
+  database.exec(
+    readFileSync(new URL("../migrations/0027_staging_employee_management.sql", import.meta.url), "utf8"),
+  );
   const customerSalt = randomBytes(16);
   const customerDigest = pbkdf2Sync(
     "TestPassword123",
@@ -294,6 +312,32 @@ function createCatalog() {
   }
 
   return { database, env: { CATALOG: new LocalD1(database) } };
+}
+
+function stagingTotpForTest(secret, step = Math.floor(Date.now() / 30_000)) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let buffer = 0;
+  let bits = 0;
+  const keyBytes = [];
+  for (const character of secret) {
+    buffer = (buffer << 5) | alphabet.indexOf(character);
+    bits += 5;
+    if (bits >= 8) {
+      keyBytes.push((buffer >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+    buffer &= (1 << bits) - 1;
+  }
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const digest = createHmac("sha1", Buffer.from(keyBytes)).update(counter).digest();
+  const offset = digest[digest.length - 1] & 15;
+  const value =
+    ((digest[offset] & 127) << 24) |
+    ((digest[offset + 1] & 255) << 16) |
+    ((digest[offset + 2] & 255) << 8) |
+    (digest[offset + 3] & 255);
+  return String(value % 1_000_000).padStart(6, "0");
 }
 
 test("lists only approved products from active stores in the existing response shape", async () => {
@@ -734,8 +778,13 @@ test("lists visible categories and supports bounded catalog search", async () =>
     assert.equal(duplicateTopic.status, 400);
   });
 
-  test("provides a safe support landing page without a staging message inbox", async () => {
+  test("provides a support landing page and gates the staging message inbox", async () => {
     const { env } = createCatalog();
+    env.ASSETS = {
+      async fetch() {
+        return new Response("private support inbox");
+      },
+    };
     const response = await worker.fetch(
       new Request("https://staging.example/service-center.html"),
       env,
@@ -743,7 +792,8 @@ test("lists visible categories and supports bounded catalog search", async () =>
     assert.equal(response.status, 200);
     const html = await response.text();
     assert.match(html, /Help &amp; Support/);
-    assert.match(html, /private support inboxes and message submission are not enabled/);
+    assert.match(html, /signed-in customers can create support, refund and dispute requests/);
+    assert.match(html, /href="\/support-inbox-staging\.html"/);
     assert.match(html, /href="\/info\.html\?topic=faq"/);
     assert.match(html, /href="\/info\.html\?topic=shipping"/);
     assert.match(html, /<meta name="robots" content="index,follow">/);
@@ -756,6 +806,13 @@ test("lists visible categories and supports bounded catalog search", async () =>
     );
     assert.equal(head.status, 200);
     assert.equal(await head.text(), "");
+
+    const inbox = await worker.fetch(
+      new Request("https://staging.example/support-inbox-staging.html"),
+      env,
+    );
+    assert.equal(inbox.status, 302);
+    assert.match(inbox.headers.get("location"), /\/signin\.html\?next=/);
   });
 
   test("serves only supported customer assets and protects authenticated pages", async () => {
@@ -788,7 +845,8 @@ test("lists visible categories and supports bounded catalog search", async () =>
       }),
       env,
     );
-    assert.equal(adminPage.status, 404);
+    assert.equal(adminPage.status, 302);
+    assert.match(adminPage.headers.get("location"), /\/admin-login\.html/);
     const unknownApiAsset = await worker.fetch(
       new Request("https://staging.example/api/secret.js"),
       env,
@@ -1236,6 +1294,13 @@ test("reports staging migration completion without exposing live-cutover state",
       "staging_identity",
       "customer_signup",
       "seller_application_submission",
+      "seller_application_review_api",
+      "admin_auth_mfa",
+      "admin_category_management",
+      "admin_homepage_settings_and_text_banners",
+      "seller_store_identity_change_approval",
+      "seller_dashboard_and_manual_delivery",
+      "seller_product_submission_and_admin_moderation",
       "customer_session_read_api",
       "staging_auth_rate_limits",
       "staging_cart",
@@ -1248,18 +1313,24 @@ test("reports staging migration completion without exposing live-cutover state",
       "staging_verified_customer_reviews",
       "customer_frontend_assets",
       "atomic_staging_cod_checkout",
-      "financial_projection_schema_only",
-      "private_media_metadata_schema_only",
+      "owner_assisted_account_recovery",
+      "customer_support_tickets",
+      "manual_refund_workflow",
+      "manual_cod_collection_ledger",
+      "seller_payout_workflow",
+      "independent_financial_approvals",
+      "financial_audit_trail",
+      "private_media_metadata_schema",
     ],
     unavailable: [
       "live_import",
       "live_checkout",
-      "customer_support_inbox",
-      "account_recovery_mfa",
-      "seller_admin_workflows",
-      "finance_refunds_payouts",
-      "private_media_delivery",
+      "automated_account_recovery_delivery",
+      "employee_and_seller_team_permissions",
+      "automated_payment_refunds",
       "payment_integrations",
+      "courier_integrations",
+      "private_media_delivery",
       "production_deploy",
     ],
   });
@@ -1271,6 +1342,42 @@ test("reports staging migration completion without exposing live-cutover state",
     env,
   );
   assert.equal((await missingAtomicCheckout.json()).migration_complete, false);
+  database.prepare("INSERT INTO staging_migrations(version,applied_at) VALUES(?,?)")
+    .run("0012_atomic_staging_checkout", "2026-12-14");
+  database.prepare("DELETE FROM staging_migrations WHERE version=?")
+    .run("0023_staging_recovery_support_finance");
+  const missingFinanceAndRecovery = await worker.fetch(
+    new Request("https://staging.example/api/staging/status"),
+    env,
+  );
+  assert.equal((await missingFinanceAndRecovery.json()).migration_complete, false);
+  database.prepare("INSERT INTO staging_migrations(version,applied_at) VALUES(?,?)")
+    .run("0023_staging_recovery_support_finance", "2026-12-14");
+  database.prepare("DELETE FROM staging_migrations WHERE version=?")
+    .run("0024_catalog_product_moderation");
+  const missingProductModeration = await worker.fetch(
+    new Request("https://staging.example/api/staging/status"),
+    env,
+  );
+  assert.equal((await missingProductModeration.json()).migration_complete, false);
+  database.prepare("INSERT INTO staging_migrations(version,applied_at) VALUES(?,?)")
+    .run("0024_catalog_product_moderation", "2026-12-14");
+  database.prepare("DELETE FROM staging_migrations WHERE version=?")
+    .run("0025_staging_homepage_content");
+  const missingHomepageContent = await worker.fetch(
+    new Request("https://staging.example/api/staging/status"),
+    env,
+  );
+  assert.equal((await missingHomepageContent.json()).migration_complete, false);
+  database.prepare("INSERT INTO staging_migrations(version,applied_at) VALUES(?,?)")
+    .run("0025_staging_homepage_content", "2026-12-14");
+  database.prepare("DELETE FROM staging_migrations WHERE version=?")
+    .run("0026_store_identity_change_requests");
+  const missingStoreGovernance = await worker.fetch(
+    new Request("https://staging.example/api/staging/status"),
+    env,
+  );
+  assert.equal((await missingStoreGovernance.json()).migration_complete, false);
 
   const invalidWrite = await worker.fetch(
     new Request("https://staging.example/api/staging/status", { method: "POST" }),
@@ -2320,6 +2427,1544 @@ test("generic staging sign-in cannot create admin sessions", async () => {
   );
 });
 
+test("admin bootstrap is one-use and MFA-protected seller approval creates the owned store", async () => {
+  const { env, database } = createCatalog();
+  const bootstrapToken = randomBytes(32).toString("hex");
+  env.ADMIN_BOOTSTRAP_TOKEN = bootstrapToken;
+  const setupBody = {
+    fullname: "Staging Administrator",
+    email: "admin@example.test",
+    password: "AdminPassword123",
+    setup_key: bootstrapToken,
+  };
+  const setupStatus = await worker.fetch(
+    new Request("https://staging.example/api/admin/setup-status"),
+    env,
+  );
+  assert.deepEqual(await setupStatus.json(), {
+    setup_available: true,
+    bootstrap_configured: true,
+  });
+  const createAdmin = () => worker.fetch(
+    new Request("https://staging.example/api/admin/first-setup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(setupBody),
+    }),
+    env,
+  );
+  assert.equal((await createAdmin()).status, 201);
+  assert.equal((await createAdmin()).status, 409);
+  assert.equal(
+    database.prepare("SELECT owner_user_id FROM staging_admin_bootstrap WHERE id=1")
+      .get().owner_user_id,
+    database.prepare("SELECT user_id FROM staging_credentials WHERE email=?")
+      .get(setupBody.email).user_id,
+  );
+
+  const adminLogin = await worker.fetch(
+    new Request("https://staging.example/api/admin-signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: setupBody.email,
+        password: setupBody.password,
+      }),
+    }),
+    env,
+  );
+  assert.equal(adminLogin.status, 200);
+  const initialToken = adminLogin.headers.get("set-cookie")
+    .match(/^bongora_staging_session=([a-f0-9]{64})/)[1];
+  const initialAuth = { Cookie: `bongora_staging_session=${initialToken}` };
+  const lockedApplications = await worker.fetch(
+    new Request("https://staging.example/api/admin/applications", {
+      headers: initialAuth,
+    }),
+    env,
+  );
+  assert.equal(lockedApplications.status, 403);
+  assert.equal((await lockedApplications.json()).mfa_enrollment_required, true);
+
+  const mfaSetup = await worker.fetch(
+    new Request("https://staging.example/api/admin-mfa/setup", {
+      method: "POST",
+      headers: { ...initialAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ password: setupBody.password }),
+    }),
+    env,
+  );
+  assert.equal(mfaSetup.status, 200);
+  const { secret, uri } = await mfaSetup.json();
+  assert.match(uri, /^otpauth:\/\/totp\/BongoraBD%3Aadmin%40example\.test\?/);
+  const enableMfa = await worker.fetch(
+    new Request("https://staging.example/api/admin-mfa/enable", {
+      method: "POST",
+      headers: { ...initialAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        password: setupBody.password,
+        code: stagingTotpForTest(secret),
+      }),
+    }),
+    env,
+  );
+  assert.equal(enableMfa.status, 200);
+  const { recovery_codes: recoveryCodes } = await enableMfa.json();
+  assert.equal(recoveryCodes.length, 8);
+  assert.equal(
+    (await worker.fetch(
+      new Request("https://staging.example/api/admin/applications", {
+        headers: initialAuth,
+      }),
+      env,
+    )).status,
+    401,
+  );
+
+  const otp = stagingTotpForTest(secret, Math.floor(Date.now() / 30_000) + 1);
+  const signInWithOtp = () => worker.fetch(
+    new Request("https://staging.example/api/admin-signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: setupBody.email,
+        password: setupBody.password,
+        otp,
+      }),
+    }),
+    env,
+  );
+  const authenticatedAdmin = await signInWithOtp();
+  assert.equal(authenticatedAdmin.status, 200);
+  assert.equal((await signInWithOtp()).status, 401);
+  const adminToken = authenticatedAdmin.headers.get("set-cookie")
+    .match(/^bongora_staging_session=([a-f0-9]{64})/)[1];
+  const adminAuth = { Cookie: `bongora_staging_session=${adminToken}` };
+
+  const defaultWebsiteSettings = await worker.fetch(
+    new Request("https://staging.example/api/admin/website-settings", {
+      headers: adminAuth,
+    }),
+    env,
+  );
+  assert.equal(defaultWebsiteSettings.status, 200);
+  assert.equal(
+    (await defaultWebsiteSettings.json()).settings.shipping_dhaka_paisa,
+    "6000",
+  );
+  const homepageSettingsHead = await worker.fetch(
+    new Request("https://staging.example/api/admin/website-settings", {
+      method: "HEAD",
+      headers: adminAuth,
+    }),
+    env,
+  );
+  assert.equal(homepageSettingsHead.status, 200);
+  assert.equal(await homepageSettingsHead.text(), "");
+  const bannerListHead = await worker.fetch(
+    new Request("https://staging.example/api/admin/banners", {
+      method: "HEAD",
+      headers: adminAuth,
+    }),
+    env,
+  );
+  assert.equal(bannerListHead.status, 200);
+  assert.equal(await bannerListHead.text(), "");
+  const saveWebsiteSettings = (settings) => worker.fetch(
+    new Request("https://staging.example/api/admin/website-settings", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    }),
+    env,
+  );
+  assert.equal((await saveWebsiteSettings({
+    hero_title: "<script>Staging headline</script>",
+    show_categories: "0",
+    featured_product_ids: "11",
+    shipping_dhaka_paisa: "7000",
+  })).status, 200);
+  assert.equal((await saveWebsiteSettings({
+    featured_product_ids: "999999",
+  })).status, 400);
+  const homepageAfterSettings = await worker.fetch(
+    new Request("https://staging.example/"),
+    env,
+  );
+  const homepageHtml = await homepageAfterSettings.text();
+  assert.match(homepageHtml, /&lt;script&gt;Staging headline&lt;\/script&gt;/);
+  assert.doesNotMatch(homepageHtml, /id="categories-title"/);
+
+  const saveBanner = (banner) => worker.fetch(
+    new Request("https://staging.example/api/admin/banners/save", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify(banner),
+    }),
+    env,
+  );
+  const bannerCreated = await saveBanner({
+    title: "<script>Staging announcement</script>",
+    description: "Text-only homepage banner.",
+    button_label: "Browse",
+    button_url: "/products.html",
+    position: 10,
+    visible: 1,
+  });
+  assert.equal(bannerCreated.status, 200);
+  assert.equal((await saveBanner({
+    title: "Unsafe destination",
+    description: "",
+    button_label: "Open",
+    button_url: "https://example.test/",
+    position: 20,
+    visible: 1,
+  })).status, 400);
+  const homepageWithBanner = await worker.fetch(
+    new Request("https://staging.example/"),
+    env,
+  );
+  assert.match(await homepageWithBanner.text(), /&lt;script&gt;Staging announcement&lt;\/script&gt;/);
+  const bannerList = await worker.fetch(
+    new Request("https://staging.example/api/admin/banners", {
+      headers: adminAuth,
+    }),
+    env,
+  );
+  assert.equal((await bannerList.json()).banners.length, 1);
+  const bannerImageRejected = await saveBanner({
+    title: "Image request",
+    description: "",
+    button_label: "Browse",
+    button_url: "/products.html",
+    image_base64: "data:image/png;base64,",
+  });
+  assert.equal(bannerImageRejected.status, 400);
+
+  const secondAdmin = await worker.fetch(
+    new Request("https://staging.example/api/admin/accounts", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fullname: "Independent Reviewer",
+        email: "reviewer@example.test",
+        password: "ReviewerPassword123",
+        current_password: setupBody.password,
+      }),
+    }),
+    env,
+  );
+  assert.equal(secondAdmin.status, 201);
+  assert.equal(
+    database.prepare(`SELECT u.role,c.email FROM staging_users u
+      JOIN staging_credentials c ON c.user_id=u.id WHERE c.email=?`)
+      .get("reviewer@example.test").role,
+    "admin",
+  );
+  const rejectedAdminCreation = await worker.fetch(
+    new Request("https://staging.example/api/admin/accounts", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fullname: "Unverified Admin",
+        email: "unverified@example.test",
+        password: "ReviewerPassword123",
+        current_password: "WrongCurrentPassword",
+      }),
+    }),
+    env,
+  );
+  assert.equal(rejectedAdminCreation.status, 403);
+
+  const customerLogin = await worker.fetch(
+    new Request("https://staging.example/api/signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(customerLogin.status, 200);
+  const customerToken = customerLogin.headers.get("set-cookie")
+    .match(/^bongora_staging_session=([a-f0-9]{64})/)[1];
+  const shippingQuote = await worker.fetch(
+    new Request("https://staging.example/api/cart/quote", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `bongora_staging_session=${customerToken}`,
+      },
+      body: JSON.stringify({
+        items: [{ id: 11, quantity: 1 }],
+        delivery_zone: "dhaka",
+      }),
+    }),
+    env,
+  );
+  assert.equal(shippingQuote.status, 200);
+  assert.equal((await shippingQuote.json()).shipping_paisa, 7000);
+  const customerAccess = await worker.fetch(
+    new Request("https://staging.example/api/admin/applications", {
+      headers: { Cookie: `bongora_staging_session=${customerToken}` },
+    }),
+    env,
+  );
+  assert.equal(customerAccess.status, 403);
+
+  env.ASSETS = { async fetch() { return new Response("admin dashboard asset"); } };
+  const dashboardRedirect = await worker.fetch(
+    new Request("https://staging.example/admin.html"),
+    env,
+  );
+  assert.match(dashboardRedirect.headers.get("location"), /\/admin-login\.html$/);
+  const protectedDashboard = await worker.fetch(
+    new Request("https://staging.example/admin-dashboard.html", {
+      headers: adminAuth,
+    }),
+    env,
+  );
+  assert.equal(protectedDashboard.status, 200);
+  assert.equal(protectedDashboard.headers.get("cache-control"), "private, no-store");
+  assert.equal(protectedDashboard.headers.get("x-robots-tag"), "noindex, nofollow");
+
+  const sellerId = Number(database.prepare(`INSERT INTO staging_users
+    (role,active,revision,fullname) VALUES('seller_pending',1,0,'Pending Seller')`)
+    .run().lastInsertRowid);
+  database.prepare(`INSERT INTO staging_credentials
+    (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+    .run(sellerId, "seller@example.test", "unused", "2026-12-14");
+  const applicationId = Number(database.prepare(`INSERT INTO staging_seller_applications
+    (user_id,shop,phone,category,about,submitted_at)
+    VALUES(?,?,?,?,?,?)`)
+    .run(sellerId, "Seller Shop", "01234567890", "Books", "A seller application", "2026-12-14")
+    .lastInsertRowid);
+
+  const applications = await worker.fetch(
+    new Request("https://staging.example/api/admin/applications", {
+      headers: adminAuth,
+    }),
+    env,
+  );
+  assert.equal(applications.status, 200);
+  assert.equal((await applications.json()).applications[0].id, applicationId);
+  const approve = () => worker.fetch(
+    new Request("https://staging.example/api/admin/review", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        application_id: applicationId,
+        decision: "approved",
+      }),
+    }),
+    env,
+  );
+  assert.equal((await approve()).status, 200);
+  assert.equal((await approve()).status, 409);
+  assert.equal(
+    database.prepare("SELECT role FROM staging_users WHERE id=?").get(sellerId).role,
+    "seller",
+  );
+  const store = database.prepare(`SELECT id,owner_user_id,name,category,about
+    FROM catalog_stores WHERE owner_user_id=?`).get(sellerId);
+  assert.equal(store.owner_user_id, sellerId);
+  assert.equal(store.name, "Seller Shop");
+  assert.equal(store.category, "Books");
+  assert.equal(store.about, "A seller application");
+  assert.equal(
+    database.prepare(`SELECT COUNT(*) AS count FROM staging_audit_events
+      WHERE actor_id=? AND event='seller_application_approved' AND target_id=?`)
+      .get(Number(database.prepare("SELECT id FROM staging_users WHERE role='admin'").get().id), applicationId)
+      .count,
+    1,
+  );
+
+  const sellerSession = randomBytes(32).toString("hex");
+  database.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,device)
+    VALUES(?,?,?,'seller test')`)
+    .run(
+      createHash("sha256").update(sellerSession).digest("hex"),
+      sellerId,
+      Math.floor(Date.now() / 1000) + 3600,
+    );
+  const sellerAuth = { Cookie: `bongora_staging_session=${sellerSession}` };
+  const sellerProductsBefore = await worker.fetch(
+    new Request("https://staging.example/api/seller/products", {
+      headers: sellerAuth,
+    }),
+    env,
+  );
+  assert.equal(sellerProductsBefore.status, 200);
+  assert.deepEqual((await sellerProductsBefore.json()).products, []);
+  const sellerStoreResponse = await worker.fetch(
+    new Request("https://staging.example/api/seller/store", {
+      headers: sellerAuth,
+    }),
+    env,
+  );
+  assert.equal(sellerStoreResponse.status, 200);
+  assert.equal((await sellerStoreResponse.json()).store.name, "Seller Shop");
+  const submitStoreChange = (data) => worker.fetch(
+    new Request("https://staging.example/api/seller/store", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }),
+    env,
+  );
+  const storeChange = await submitStoreChange({
+    name: "Seller Shop Updated",
+    category: "Books",
+    about: "Updated seller store information.",
+    reason: "The store name and description need correction.",
+  });
+  assert.equal(storeChange.status, 200);
+  const storeChangeId = (await storeChange.json()).request_id;
+  assert.equal(
+    database.prepare("SELECT name FROM catalog_stores WHERE id=?").get(store.id).name,
+    "Seller Shop",
+  );
+  assert.equal((await submitStoreChange({
+    name: "Duplicate Request",
+    category: "Books",
+    about: "A second change request.",
+    reason: "A duplicate request must be blocked.",
+  })).status, 409);
+  const sellerStoreChanges = await worker.fetch(
+    new Request("https://staging.example/api/store-changes?status=pending", {
+      headers: sellerAuth,
+    }),
+    env,
+  );
+  assert.equal((await sellerStoreChanges.json()).requests[0].id, storeChangeId);
+  const adminStoreChanges = await worker.fetch(
+    new Request("https://staging.example/api/store-changes?summary=1", {
+      headers: adminAuth,
+    }),
+    env,
+  );
+  assert.equal((await adminStoreChanges.json()).pending, 1);
+  const reviewStoreChange = (decision, note) => worker.fetch(
+    new Request("https://staging.example/api/store-changes/review", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ request_id: storeChangeId, decision, note }),
+    }),
+    env,
+  );
+  assert.equal((await reviewStoreChange("approved", "")).status, 200);
+  assert.equal(
+    database.prepare("SELECT name,about FROM catalog_stores WHERE id=?")
+      .get(store.id).name,
+    "Seller Shop Updated",
+  );
+  const rejectedStoreChange = await submitStoreChange({
+    name: "Rejected Store Name",
+    category: "Books",
+    about: "Proposed description for review.",
+    reason: "Requesting a second identity review.",
+  });
+  assert.equal(rejectedStoreChange.status, 200);
+  const rejectedStoreChangeId = (await rejectedStoreChange.json()).request_id;
+  const rejectStoreChange = (note) => worker.fetch(
+    new Request("https://staging.example/api/store-changes/review", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        request_id: rejectedStoreChangeId,
+        decision: "rejected",
+        note,
+      }),
+    }),
+    env,
+  );
+  assert.equal((await rejectStoreChange("No")).status, 400);
+  assert.equal((await rejectStoreChange("Please keep your current approved identity.")).status, 200);
+  const withdrawnStoreChange = await submitStoreChange({
+    name: "Withdrawn Store Name",
+    category: "Books",
+    about: "Another proposed store description.",
+    reason: "I would like to submit a temporary request.",
+  });
+  assert.equal(withdrawnStoreChange.status, 200);
+  const withdrawnId = (await withdrawnStoreChange.json()).request_id;
+  const withdrawn = await worker.fetch(
+    new Request("https://staging.example/api/store-changes/withdraw", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ request_id: withdrawnId }),
+    }),
+    env,
+  );
+  assert.equal(withdrawn.status, 200);
+
+  const submitProduct = (data) => worker.fetch(
+    new Request("https://staging.example/api/seller/product-create", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }),
+    env,
+  );
+  const invalidProduct = await submitProduct({
+    name: "Invalid product",
+    category: "Hidden category",
+    description: "A test description",
+    price_paisa: 2500,
+    stock: 5,
+  });
+  assert.equal(invalidProduct.status, 400);
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM catalog_products WHERE store_id=?")
+      .get(store.id).count,
+    0,
+  );
+  const productSubmission = await submitProduct({
+    name: "Seller-created book",
+    category: "Books",
+    description: "A seller-submitted product description.",
+    short_description: "A seller-created test listing.",
+    brand: "Test Press",
+    price_paisa: 2500,
+    stock: 7,
+  });
+  assert.equal(productSubmission.status, 201);
+  const submittedProduct = await productSubmission.json();
+  assert.equal(submittedProduct.status, "pending");
+  assert.equal(
+    database.prepare("SELECT store_id,status FROM catalog_products WHERE id=?")
+      .get(submittedProduct.product_id).store_id,
+    store.id,
+  );
+
+  const pendingPublic = await worker.fetch(
+    new Request("https://staging.example/api/product?id=" + submittedProduct.product_id),
+    env,
+  );
+  assert.equal((await pendingPublic.json()).product, null);
+  const productQueue = await worker.fetch(
+    new Request("https://staging.example/api/admin/products", {
+      headers: adminAuth,
+    }),
+    env,
+  );
+  assert.equal(productQueue.status, 200);
+  assert.ok((await productQueue.json()).products.some(
+    (product) => product.id === submittedProduct.product_id,
+  ));
+  const saveCategory = (data) => worker.fetch(
+    new Request("https://staging.example/api/admin/categories/save", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }),
+    env,
+  );
+  const categoryCreate = await saveCategory({
+    name: "Admin Test Category",
+    description: "Test-only category",
+    icon: "▣",
+    position: 90,
+    visible: 1,
+    parent_id: null,
+  });
+  assert.equal(categoryCreate.status, 200);
+  const categoryId = (await categoryCreate.json()).category_id;
+  assert.equal((await saveCategory({
+    name: "books",
+    description: "",
+    icon: "◈",
+    position: 100,
+    visible: 1,
+  })).status, 409);
+  assert.equal((await saveCategory({
+    id: 1,
+    name: "Renamed books",
+    description: "Products already use this category",
+    icon: "◈",
+    position: 10,
+    visible: 1,
+  })).status, 409);
+  const childCategory = await saveCategory({
+    name: "Admin Test Child",
+    description: "",
+    icon: "◈",
+    position: 91,
+    visible: 1,
+    parent_id: categoryId,
+  });
+  assert.equal(childCategory.status, 200);
+  const childCategoryId = (await childCategory.json()).category_id;
+  const hideCategory = await saveCategory({
+    id: categoryId,
+    name: "Admin Test Category",
+    description: "Hidden parent",
+    icon: "▣",
+    position: 90,
+    visible: 0,
+    parent_id: null,
+  });
+  assert.equal(hideCategory.status, 200);
+  const publicCategories = await worker.fetch(
+    new Request("https://staging.example/api/categories"),
+    env,
+  );
+  assert.equal(
+    (await publicCategories.json()).categories.some(
+      (category) => category.id === childCategoryId,
+    ),
+    false,
+  );
+  const blockedCategoryDelete = await worker.fetch(
+    new Request("https://staging.example/api/admin/categories/delete", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ id: categoryId }),
+    }),
+    env,
+  );
+  assert.equal(blockedCategoryDelete.status, 409);
+  for (const id of [childCategoryId, categoryId]) {
+    const deleted = await worker.fetch(
+      new Request("https://staging.example/api/admin/categories/delete", {
+        method: "POST",
+        headers: { ...adminAuth, "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      }),
+      env,
+    );
+    assert.equal(deleted.status, 200);
+  }
+  const reviewProduct = () => worker.fetch(
+    new Request("https://staging.example/api/admin/product-review", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        product_id: submittedProduct.product_id,
+        decision: "approved",
+      }),
+    }),
+    env,
+  );
+  assert.equal((await reviewProduct()).status, 200);
+  assert.equal((await reviewProduct()).status, 409);
+  const approvedPublic = await worker.fetch(
+    new Request("https://staging.example/api/product?id=" + submittedProduct.product_id),
+    env,
+  );
+  assert.equal((await approvedPublic.json()).product.name, "Seller-created book");
+  const crossStoreUpdate = await worker.fetch(
+    new Request("https://staging.example/api/seller/product-update", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        product_id: 11,
+        name: "Unauthorized edit",
+        category: "Books",
+        description: "An unauthorized seller edit.",
+        price_paisa: 2500,
+        stock: 7,
+      }),
+    }),
+    env,
+  );
+  assert.equal(crossStoreUpdate.status, 404);
+  const updateProduct = await worker.fetch(
+    new Request("https://staging.example/api/seller/product-update", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        product_id: submittedProduct.product_id,
+        name: "Updated seller book",
+        category: "Books",
+        description: "Updated seller-submitted product description.",
+        short_description: "Updated test listing.",
+        brand: "Test Press",
+        price_paisa: 3000,
+        stock: 6,
+      }),
+    }),
+    env,
+  );
+  assert.equal(updateProduct.status, 200);
+  assert.equal(
+    database.prepare("SELECT status,reviewed_at,rejection_reason FROM catalog_products WHERE id=?")
+      .get(submittedProduct.product_id).status,
+    "pending",
+  );
+  assert.equal(
+    database.prepare("SELECT reviewed_at FROM catalog_products WHERE id=?")
+      .get(submittedProduct.product_id).reviewed_at,
+    null,
+  );
+  assert.equal((await reviewProduct()).status, 200);
+  assert.ok(
+    database.prepare("SELECT reviewed_at FROM catalog_products WHERE id=?")
+      .get(submittedProduct.product_id).reviewed_at,
+  );
+  const historicalSlug = await worker.fetch(
+    new Request(
+      `https://staging.example/p/${submittedProduct.product_id}/seller-created-book`,
+    ),
+    env,
+  );
+  assert.equal(historicalSlug.status, 301);
+  assert.equal(
+    historicalSlug.headers.get("location"),
+    `https://staging.example/p/${submittedProduct.product_id}/updated-seller-book`,
+  );
+  const updatedPublic = await worker.fetch(
+    new Request("https://staging.example/api/product?id=" + submittedProduct.product_id),
+    env,
+  );
+  assert.equal((await updatedPublic.json()).product.name, "Updated seller book");
+  const productOptions = (productId) => worker.fetch(
+    new Request(`https://staging.example/api/seller/product-options?id=${productId}`, {
+      headers: sellerAuth,
+    }),
+    env,
+  );
+  assert.equal((await productOptions(11)).status, 404);
+  const optionsResponse = await productOptions(submittedProduct.product_id);
+  assert.equal(optionsResponse.status, 200);
+  assert.deepEqual((await optionsResponse.json()).variants, []);
+  const saveVariants = (variants) => worker.fetch(
+    new Request("https://staging.example/api/seller/product-variants", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        product_id: submittedProduct.product_id,
+        variants,
+      }),
+    }),
+    env,
+  );
+  const variantRows = [
+    { sku: "book-small", size: "S", color: "Blue", price_paisa: 3000, stock: 2 },
+    { sku: "book-large", size: "L", color: "Blue", price_paisa: 3200, stock: 3 },
+  ];
+  assert.equal((await saveVariants([
+    variantRows[0],
+    { ...variantRows[1], sku: "BOOK-SMALL" },
+  ])).status, 400);
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM catalog_variants WHERE product_id=?")
+      .get(submittedProduct.product_id).count,
+    0,
+  );
+  assert.equal((await saveVariants(variantRows)).status, 200);
+  assert.equal(
+    database.prepare("SELECT stock,status FROM catalog_products WHERE id=?")
+      .get(submittedProduct.product_id).stock,
+    5,
+  );
+  assert.equal(
+    database.prepare("SELECT status FROM catalog_products WHERE id=?")
+      .get(submittedProduct.product_id).status,
+    "pending",
+  );
+  assert.equal((await reviewProduct()).status, 200);
+  const savedOptions = await productOptions(submittedProduct.product_id);
+  const activeVariants = (await savedOptions.json()).variants;
+  assert.deepEqual(activeVariants.map((variant) => variant.sku), ["BOOK-SMALL", "BOOK-LARGE"]);
+  const keepOneVariant = await saveVariants([variantRows[0]]);
+  assert.equal(keepOneVariant.status, 200);
+  const removedVariant = database.prepare(`SELECT id,active,stock
+    FROM catalog_variants WHERE product_id=? AND sku='BOOK-LARGE'`)
+    .get(submittedProduct.product_id);
+  assert.equal(removedVariant.active, 0);
+  assert.equal(removedVariant.stock, 0);
+  assert.equal(
+    database.prepare("SELECT stock FROM catalog_products WHERE id=?")
+      .get(submittedProduct.product_id).stock,
+    2,
+  );
+  const deleteVariant = await worker.fetch(
+    new Request("https://staging.example/api/seller/product-variants", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        product_id: submittedProduct.product_id,
+        action: "delete",
+        variant_id: activeVariants[0].id,
+      }),
+    }),
+    env,
+  );
+  assert.equal(deleteVariant.status, 200);
+  assert.equal(
+    database.prepare("SELECT stock FROM catalog_products WHERE id=?")
+      .get(submittedProduct.product_id).stock,
+    0,
+  );
+  const sellerProductsAfter = await worker.fetch(
+    new Request("https://staging.example/api/seller/products", {
+      headers: sellerAuth,
+    }),
+    env,
+  );
+  assert.deepEqual(
+    (await sellerProductsAfter.json()).products.map((product) => product.id),
+    [submittedProduct.product_id],
+  );
+  const removeSubmission = await submitProduct({
+    name: "Seller removed book",
+    category: "Books",
+    description: "A seller product that will be removed.",
+    price_paisa: 2500,
+    stock: 3,
+  });
+  const removeProductId = (await removeSubmission.json()).product_id;
+  const removeProduct = await worker.fetch(
+    new Request("https://staging.example/api/seller/product-delete", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ product_id: removeProductId }),
+    }),
+    env,
+  );
+  assert.equal(removeProduct.status, 200);
+  assert.equal(
+    database.prepare("SELECT status FROM catalog_products WHERE id=?")
+      .get(removeProductId).status,
+    "rejected",
+  );
+  const secondSubmission = await submitProduct({
+    name: "Seller rejection book",
+    category: "Books",
+    description: "A second seller product for moderation feedback.",
+    price_paisa: 2500,
+    stock: 7,
+  });
+  assert.equal(secondSubmission.status, 201);
+  const secondProductId = (await secondSubmission.json()).product_id;
+  const rejectWithoutReason = await worker.fetch(
+    new Request("https://staging.example/api/admin/product-review", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ product_id: secondProductId, decision: "rejected" }),
+    }),
+    env,
+  );
+  assert.equal(rejectWithoutReason.status, 400);
+  const rejectPending = await worker.fetch(
+    new Request("https://staging.example/api/admin/product-review", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        product_id: secondProductId,
+        decision: "rejected",
+        reason: "Listing information is incomplete",
+      }),
+    }),
+    env,
+  );
+  assert.equal(rejectPending.status, 200);
+  assert.equal(
+    database.prepare("SELECT status,rejection_reason FROM catalog_products WHERE id=?")
+      .get(secondProductId).status,
+    "rejected",
+  );
+  assert.equal(
+    database.prepare("SELECT status,rejection_reason FROM catalog_products WHERE id=?")
+      .get(secondProductId)
+      .rejection_reason,
+    "Listing information is incomplete",
+  );
+  const sellerRejectedProduct = await worker.fetch(
+    new Request("https://staging.example/api/seller/products", {
+      headers: sellerAuth,
+    }),
+    env,
+  );
+  assert.equal(
+    (await sellerRejectedProduct.json()).products.find(
+      (product) => product.id === secondProductId,
+    ).rejection_reason,
+    "Listing information is incomplete",
+  );
+
+  database.prepare(`INSERT INTO catalog_products
+    (id,product_code,store_id,name,category,description,price_paisa,stock,status,created_at,image_name)
+    VALUES(999,'SELLER-999',?,'Seller item','Books','Test item',10000,5,'approved','2026-12-14',NULL)`)
+    .run(store.id);
+  const orderId = Number(database.prepare(`INSERT INTO staging_orders
+    (customer_id,customer_name,phone,delivery_address,delivery_zone,payment_method,
+     subtotal_paisa,shipping_paisa,discount_paisa,total_paisa,coupon_code,created_at)
+    VALUES(?,?,?,?,?,'cod',10000,0,0,10000,'','2026-12-14')`)
+    .run(7001, "Test Customer", "01234567890", "Test address", "outside")
+    .lastInsertRowid);
+  const itemId = Number(database.prepare(`INSERT INTO staging_order_items
+    (order_id,product_id,store_id,product_name,variant_label,quantity,
+     unit_price_paisa,line_total_paisa,status)
+    VALUES(?,999,?,'Seller item','Standard',1,10000,10000,'placed')`)
+    .run(orderId, store.id)
+    .lastInsertRowid);
+  const sellerDashboard = await worker.fetch(
+    new Request("https://staging.example/api/seller/dashboard", {
+      headers: sellerAuth,
+    }),
+    env,
+  );
+  assert.equal(sellerDashboard.status, 200);
+  assert.equal((await sellerDashboard.json()).pending_items, 1);
+  const itemStatus = (status) => worker.fetch(
+    new Request("https://staging.example/api/orders/item-status", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ item_id: itemId, status }),
+    }),
+    env,
+  );
+  assert.equal((await itemStatus("processing")).status, 200);
+  const earlyTracking = await worker.fetch(
+    new Request("https://staging.example/api/orders/tracking", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ item_id: itemId, courier_name: "Courier", tracking_number: "TRACK-1" }),
+    }),
+    env,
+  );
+  assert.equal(earlyTracking.status, 409);
+  assert.equal((await itemStatus("shipped")).status, 200);
+  const tracking = await worker.fetch(
+    new Request("https://staging.example/api/orders/tracking", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ item_id: itemId, courier_name: "Manual Courier", tracking_number: "TRACK-1" }),
+    }),
+    env,
+  );
+  assert.equal(tracking.status, 200);
+  assert.equal((await itemStatus("delivered")).status, 200);
+  const customerHistory = await worker.fetch(
+    new Request(`https://staging.example/api/orders/history?item_id=${itemId}`, {
+      headers: { Cookie: `bongora_staging_session=${customerToken}` },
+    }),
+    env,
+  );
+  assert.equal(customerHistory.status, 200);
+  assert.equal((await customerHistory.json()).shipments[0].tracking_number, "TRACK-1");
+});
+
+test("owner-assisted account recovery issues an expiring one-time token and revokes sessions", async () => {
+  const { env, database } = createCatalog();
+  const passwordHash = database.prepare(`SELECT password_hash
+    FROM staging_credentials WHERE user_id=7001`).get().password_hash;
+  const adminId = Number(database.prepare(`INSERT INTO staging_users
+    (role,active,revision,fullname) VALUES('admin',1,0,'Recovery Admin')`)
+    .run().lastInsertRowid);
+  database.prepare(`INSERT INTO staging_credentials
+    (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+    .run(adminId, "recovery-admin@example.test", passwordHash, "2026-12-14");
+  database.prepare(`INSERT INTO staging_admin_mfa
+    (user_id,secret,enabled,last_step,created_at) VALUES(?,?,1,-1,?)`)
+    .run(adminId, "JBSWY3DPEHPK3PXP", "2026-12-14");
+  const adminSession = randomBytes(32).toString("hex");
+  database.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,device)
+    VALUES(?,?,?,'recovery test')`)
+    .run(
+      createHash("sha256").update(adminSession).digest("hex"),
+      adminId,
+      Math.floor(Date.now() / 1000) + 3600,
+    );
+  const adminAuth = { Cookie: `bongora_staging_session=${adminSession}` };
+
+  const requestRecovery = (email) => worker.fetch(
+    new Request("https://staging.example/api/account/reset-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    }),
+    env,
+  );
+  const eligible = await requestRecovery("customer@example.test");
+  const unknown = await requestRecovery("missing@example.test");
+  assert.equal(eligible.status, 200);
+  assert.deepEqual(await eligible.json(), await unknown.json());
+  const requestId = database.prepare(`SELECT id FROM staging_recovery_requests
+    WHERE user_id=7001 AND status='pending'`).get().id;
+  const pending = await worker.fetch(
+    new Request("https://staging.example/api/account/recovery-requests?page=1", {
+      headers: adminAuth,
+    }),
+    env,
+  );
+  assert.equal(pending.status, 200);
+  assert.equal((await pending.json()).requests[0].id, requestId);
+
+  const issue = await worker.fetch(
+    new Request("https://staging.example/api/account/reset-issue", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        request_id: requestId,
+        current_password: "TestPassword123",
+        identity_verified: true,
+      }),
+    }),
+    env,
+  );
+  assert.equal(issue.status, 200);
+  const { token } = await issue.json();
+  assert.match(token, /^[a-f0-9]{64}$/);
+
+  const customerSession = randomBytes(32).toString("hex");
+  const customerSessionHash = createHash("sha256").update(customerSession).digest("hex");
+  database.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,device)
+    VALUES(?,?,?,'must revoke')`)
+    .run(customerSessionHash, 7001, Math.floor(Date.now() / 1000) + 3600);
+  const reset = () => worker.fetch(
+    new Request("https://staging.example/api/account/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, new_password: "NewPassword123" }),
+    }),
+    env,
+  );
+  assert.equal((await reset()).status, 200);
+  assert.equal((await reset()).status, 400);
+  assert.ok(database.prepare("SELECT revoked_at FROM staging_sessions WHERE id=?")
+    .get(customerSessionHash).revoked_at);
+  const newPasswordLogin = await worker.fetch(
+    new Request("https://staging.example/api/signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "NewPassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(newPasswordLogin.status, 200);
+});
+
+test("support tickets stay owner-scoped and admin replies/status transitions are auditable", async () => {
+  const { env, database } = createCatalog();
+  const passwordHash = database.prepare(`SELECT password_hash
+    FROM staging_credentials WHERE user_id=7001`).get().password_hash;
+  const adminId = Number(database.prepare(`INSERT INTO staging_users
+    (role,active,revision,fullname) VALUES('admin',1,0,'Support Admin')`)
+    .run().lastInsertRowid);
+  database.prepare(`INSERT INTO staging_credentials
+    (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+    .run(adminId, "support-admin@example.test", passwordHash, "2026-12-14");
+  database.prepare(`INSERT INTO staging_admin_mfa
+    (user_id,secret,enabled,last_step,created_at) VALUES(?,?,1,-1,?)`)
+    .run(adminId, "JBSWY3DPEHPK3PXP", "2026-12-14");
+  const adminSession = randomBytes(32).toString("hex");
+  database.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,device)
+    VALUES(?,?,?,'support admin')`)
+    .run(
+      createHash("sha256").update(adminSession).digest("hex"),
+      adminId,
+      Math.floor(Date.now() / 1000) + 3600,
+    );
+  const adminAuth = { Cookie: `bongora_staging_session=${adminSession}` };
+  const customerLogin = await worker.fetch(
+    new Request("https://staging.example/api/signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  const customerToken = customerLogin.headers.get("set-cookie")
+    .match(/^bongora_staging_session=([a-f0-9]{64})/)[1];
+  const customerAuth = { Cookie: `bongora_staging_session=${customerToken}` };
+
+  const createTicket = await worker.fetch(
+    new Request("https://staging.example/api/tickets/create", {
+      method: "POST",
+      headers: { ...customerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "support",
+        subject: "Delivery question",
+        body: "Please help me understand the delivery timing.",
+      }),
+    }),
+    env,
+  );
+  assert.equal(createTicket.status, 201);
+  const { ticket_id: ticketId } = await createTicket.json();
+  const ownerList = await worker.fetch(
+    new Request("https://staging.example/api/tickets", { headers: customerAuth }),
+    env,
+  );
+  assert.equal((await ownerList.json()).tickets[0].id, ticketId);
+
+  const otherId = Number(database.prepare(`INSERT INTO staging_users
+    (role,active,revision,fullname) VALUES('customer',1,0,'Other Customer')`)
+    .run().lastInsertRowid);
+  database.prepare(`INSERT INTO staging_credentials
+    (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+    .run(otherId, "other@example.test", passwordHash, "2026-12-14");
+  const otherToken = randomBytes(32).toString("hex");
+  database.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,device)
+    VALUES(?,?,?,'other customer')`)
+    .run(
+      createHash("sha256").update(otherToken).digest("hex"),
+      otherId,
+      Math.floor(Date.now() / 1000) + 3600,
+    );
+  const otherAuth = { Cookie: `bongora_staging_session=${otherToken}` };
+  assert.equal(
+    (await worker.fetch(
+      new Request("https://staging.example/api/tickets", { headers: otherAuth }),
+      env,
+    )).status,
+    200,
+  );
+  assert.equal(
+    (await (await worker.fetch(
+      new Request("https://staging.example/api/tickets", { headers: otherAuth }),
+      env,
+    )).json()).tickets.length,
+    0,
+  );
+  const unauthorizedReply = await worker.fetch(
+    new Request("https://staging.example/api/tickets/reply", {
+      method: "POST",
+      headers: { ...otherAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ ticket_id: ticketId, body: "Unauthorized message" }),
+    }),
+    env,
+  );
+  assert.equal(unauthorizedReply.status, 403);
+
+  const adminList = await worker.fetch(
+    new Request("https://staging.example/api/tickets", { headers: adminAuth }),
+    env,
+  );
+  assert.equal((await adminList.json()).tickets.length, 1);
+  const reply = await worker.fetch(
+    new Request("https://staging.example/api/tickets/reply", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ ticket_id: ticketId, body: "We will check the delivery schedule." }),
+    }),
+    env,
+  );
+  assert.equal(reply.status, 200);
+  const resolve = await worker.fetch(
+    new Request("https://staging.example/api/tickets/status", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ ticket_id: ticketId, status: "resolved" }),
+    }),
+    env,
+  );
+  assert.equal(resolve.status, 200);
+  const closedReply = await worker.fetch(
+    new Request("https://staging.example/api/tickets/reply", {
+      method: "POST",
+      headers: { ...customerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ ticket_id: ticketId, body: "A late follow-up" }),
+    }),
+    env,
+  );
+  assert.equal(closedReply.status, 409);
+  assert.equal(
+    database.prepare(`SELECT COUNT(*) AS count FROM staging_audit_events
+      WHERE actor_id=? AND event='ticket_resolved' AND target_id=?`)
+      .get(adminId, ticketId).count,
+    1,
+  );
+
+  const refundOrderId = Number(database.prepare(`INSERT INTO staging_orders
+    (customer_id,customer_name,phone,delivery_address,delivery_zone,payment_method,
+     subtotal_paisa,shipping_paisa,discount_paisa,total_paisa,coupon_code,created_at)
+    VALUES(7001,'Test Customer','01234567890','Test address','outside','cod',
+      12500,0,0,12500,'','2026-12-14')`)
+    .run().lastInsertRowid);
+  const refundItemId = Number(database.prepare(`INSERT INTO staging_order_items
+    (order_id,product_id,store_id,product_name,variant_label,quantity,
+     unit_price_paisa,line_total_paisa,status)
+    VALUES(?,11,1,'Approved item','Standard',1,12500,12500,'delivered')`)
+    .run(refundOrderId).lastInsertRowid);
+  database.prepare(`INSERT INTO staging_sale_snapshots
+    (item_id,store_id,gross_paisa,commission_bps,commission_paisa,net_paisa,created_at)
+    VALUES(?,?,12500,500,625,11875,'2026-12-14')`)
+    .run(refundItemId, 1);
+  database.prepare(`INSERT INTO staging_financial_entries
+    (store_id,item_id,kind,gross_paisa,commission_paisa,net_paisa,reference,created_at)
+    VALUES(?,?,'collection',12500,625,11875,'cash-receipt-refund-item','2026-12-14')`)
+    .run(1, refundItemId);
+  const refundRequest = await worker.fetch(
+    new Request("https://staging.example/api/tickets/create", {
+      method: "POST",
+      headers: { ...customerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "refund",
+        item_id: refundItemId,
+        subject: "Refund for delivered item",
+        body: "The delivered item was damaged and needs a refund.",
+      }),
+    }),
+    env,
+  );
+  assert.equal(refundRequest.status, 201);
+  const { ticket_id: refundTicketId } = await refundRequest.json();
+  const updateRefund = (status, reference = "") => worker.fetch(
+    new Request("https://staging.example/api/tickets/status", {
+      method: "POST",
+      headers: { ...adminAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({ ticket_id: refundTicketId, status, reference }),
+    }),
+    env,
+  );
+  assert.equal((await updateRefund("investigating")).status, 200);
+  assert.equal((await updateRefund("approved")).status, 200);
+  assert.equal((await updateRefund("resolved", "manual-refund-001")).status, 200);
+  const refundEntry = database.prepare(`SELECT gross_paisa,reference
+    FROM staging_financial_entries WHERE item_id=? AND kind='refund'`)
+    .get(refundItemId);
+  assert.equal(refundEntry.gross_paisa, 12500);
+  assert.ok(refundEntry.reference.startsWith("ticket-" + refundTicketId));
+  assert.equal(
+    database.prepare("SELECT refund_reference FROM staging_support_tickets WHERE id=?")
+      .get(refundTicketId).refund_reference,
+    "manual-refund-001",
+  );
+});
+
+test("manual COD ledger, seller payout and independent financial approval remain idempotent", async () => {
+  const { env, database } = createCatalog();
+  const passwordHash = database.prepare(`SELECT password_hash
+    FROM staging_credentials WHERE user_id=7001`).get().password_hash;
+  const makeAdmin = (name, email) => {
+    const userId = Number(database.prepare(`INSERT INTO staging_users
+      (role,active,revision,fullname) VALUES('admin',1,0,?)`)
+      .run(name).lastInsertRowid);
+    database.prepare(`INSERT INTO staging_credentials
+      (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+      .run(userId, email, passwordHash, "2026-12-14");
+    database.prepare(`INSERT INTO staging_admin_mfa
+      (user_id,secret,enabled,last_step,created_at) VALUES(?,?,1,-1,?)`)
+      .run(userId, "JBSWY3DPEHPK3PXP", "2026-12-14");
+    const token = randomBytes(32).toString("hex");
+    database.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,device)
+      VALUES(?,?,?,'finance test')`)
+      .run(
+        createHash("sha256").update(token).digest("hex"),
+        userId,
+        Math.floor(Date.now() / 1000) + 3600,
+      );
+    return { id: userId, headers: { Cookie: `bongora_staging_session=${token}` } };
+  };
+  const initiator = makeAdmin("Finance Initiator", "finance-a@example.test");
+  const reviewer = makeAdmin("Finance Reviewer", "finance-b@example.test");
+  database.prepare("UPDATE staging_admin_bootstrap SET owner_user_id=? WHERE id=1")
+    .run(initiator.id);
+  const sellerId = Number(database.prepare(`INSERT INTO staging_users
+    (role,active,revision,fullname) VALUES('seller',1,0,'Finance Seller')`)
+    .run().lastInsertRowid);
+  database.prepare(`INSERT INTO staging_credentials
+    (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+    .run(sellerId, "finance-seller@example.test", passwordHash, "2026-12-14");
+  database.prepare("UPDATE catalog_stores SET owner_user_id=? WHERE id=1").run(sellerId);
+  const sellerToken = randomBytes(32).toString("hex");
+  database.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,device)
+    VALUES(?,?,?,'finance seller')`)
+    .run(
+      createHash("sha256").update(sellerToken).digest("hex"),
+      sellerId,
+      Math.floor(Date.now() / 1000) + 3600,
+    );
+  const sellerAuth = { Cookie: `bongora_staging_session=${sellerToken}` };
+
+  const orderId = Number(database.prepare(`INSERT INTO staging_orders
+    (customer_id,customer_name,phone,delivery_address,delivery_zone,payment_method,
+     subtotal_paisa,shipping_paisa,discount_paisa,total_paisa,coupon_code,created_at)
+    VALUES(7001,'Test Customer','01234567890','Test address','outside','cod',
+      12500,0,0,12500,'','2026-12-14')`)
+    .run().lastInsertRowid);
+  const itemId = Number(database.prepare(`INSERT INTO staging_order_items
+    (order_id,product_id,store_id,product_name,variant_label,quantity,
+     unit_price_paisa,line_total_paisa,status)
+    VALUES(?,11,1,'Approved item','Standard',1,12500,12500,'placed')`)
+    .run(orderId).lastInsertRowid);
+  database.prepare("UPDATE staging_order_items SET status='delivered' WHERE id=?")
+    .run(itemId);
+
+  const collect = await worker.fetch(
+    new Request("https://staging.example/api/finance/collect", {
+      method: "POST",
+      headers: { ...initiator.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ item_id: itemId, reference: "cash-receipt-1" }),
+    }),
+    env,
+  );
+  assert.equal(collect.status, 200);
+  assert.equal(database.prepare(`SELECT gross_paisa FROM staging_financial_entries
+    WHERE item_id=? AND kind='collection'`).get(itemId).gross_paisa, 12500);
+  assert.equal(database.prepare("SELECT commission_paisa FROM staging_sale_snapshots WHERE item_id=?")
+    .get(itemId).commission_paisa, 625);
+  assert.equal(
+    (await worker.fetch(
+      new Request("https://staging.example/api/finance/collect", {
+        method: "POST",
+        headers: { ...initiator.headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ item_id: itemId, reference: "cash-receipt-1" }),
+      }),
+      env,
+    )).status,
+    409,
+  );
+  const payoutRequest = () => worker.fetch(
+    new Request("https://staging.example/api/finance/payout-request", {
+      method: "POST",
+      headers: { ...sellerAuth, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        amount_paisa: 5000,
+        request_key: "seller-payout-request-001",
+      }),
+    }),
+    env,
+  );
+  const createdPayout = await payoutRequest();
+  assert.equal(createdPayout.status, 201);
+  const { payout_id: payoutId } = await createdPayout.json();
+  assert.equal((await payoutRequest()).status, 200);
+  const sellerFinance = await worker.fetch(
+    new Request("https://staging.example/api/finance", { headers: sellerAuth }),
+    env,
+  );
+  assert.equal(sellerFinance.status, 200);
+  assert.equal((await sellerFinance.json()).balances[0].available_paisa, 6875);
+
+  const policy = await worker.fetch(
+    new Request("https://staging.example/api/financial-approvals/policy", {
+      method: "POST",
+      headers: { ...initiator.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        revision: 0,
+        refund_threshold_paisa: 1000,
+        payout_threshold_paisa: 1000,
+      }),
+    }),
+    env,
+  );
+  assert.equal(policy.status, 200);
+  const nonOwnerPolicyUpdate = await worker.fetch(
+    new Request("https://staging.example/api/financial-approvals/policy", {
+      method: "POST",
+      headers: { ...reviewer.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        revision: 1,
+        refund_threshold_paisa: 100,
+        payout_threshold_paisa: 100,
+      }),
+    }),
+    env,
+  );
+  assert.equal(nonOwnerPolicyUpdate.status, 403);
+
+  const updatePayout = (admin, status, reference = "") => worker.fetch(
+    new Request("https://staging.example/api/finance/payout-status", {
+      method: "POST",
+      headers: { ...admin.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ payout_id: payoutId, status, reference }),
+    }),
+    env,
+  );
+  const waiting = await updatePayout(initiator, "approved");
+  assert.equal(waiting.status, 202);
+  const approvalId = (await waiting.json()).approval_required;
+  const selfReview = await worker.fetch(
+    new Request("https://staging.example/api/financial-approvals/review", {
+      method: "POST",
+      headers: { ...initiator.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        approval_id: approvalId,
+        revision: 0,
+        status: "approved",
+        reason: "Self approval is not permitted",
+      }),
+    }),
+    env,
+  );
+  assert.equal(selfReview.status, 409);
+  const review = await worker.fetch(
+    new Request("https://staging.example/api/financial-approvals/review", {
+      method: "POST",
+      headers: { ...reviewer.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        approval_id: approvalId,
+        revision: 0,
+        status: "approved",
+        reason: "Verified payout request and available balance",
+      }),
+    }),
+    env,
+  );
+  assert.equal(review.status, 200);
+  assert.equal((await updatePayout(initiator, "approved")).status, 200);
+  assert.equal(database.prepare("SELECT status FROM staging_seller_payouts WHERE id=?")
+    .get(payoutId).status, "approved");
+  assert.equal((await updatePayout(initiator, "approved")).status, 409);
+
+  const waitingForTransfer = await updatePayout(initiator, "paid", "bank-transfer-2026-001");
+  assert.equal(waitingForTransfer.status, 202);
+  const transferApprovalId = (await waitingForTransfer.json()).approval_required;
+  const transferReview = await worker.fetch(
+    new Request("https://staging.example/api/financial-approvals/review", {
+      method: "POST",
+      headers: { ...reviewer.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        approval_id: transferApprovalId,
+        revision: 0,
+        status: "approved",
+        reason: "Verified external transfer details against the payout request",
+      }),
+    }),
+    env,
+  );
+  assert.equal(transferReview.status, 200);
+  assert.equal(
+    (await updatePayout(initiator, "paid", "bank-transfer-2026-001")).status,
+    200,
+  );
+  const paidPayout = database.prepare(`SELECT status,reference
+    FROM staging_seller_payouts WHERE id=?`).get(payoutId);
+  assert.equal(paidPayout.status, "paid");
+  assert.equal(paidPayout.reference, "bank-transfer-2026-001");
+});
+
+test("high-value refunds require independent approval before ledger posting", async () => {
+  const { env, database } = createCatalog();
+  const passwordHash = database.prepare(`SELECT password_hash
+    FROM staging_credentials WHERE user_id=7001`).get().password_hash;
+  const makeAdmin = (name, email) => {
+    const userId = Number(database.prepare(`INSERT INTO staging_users
+      (role,active,revision,fullname) VALUES('admin',1,0,?)`)
+      .run(name).lastInsertRowid);
+    database.prepare(`INSERT INTO staging_credentials
+      (user_id,email,password_hash,updated_at) VALUES(?,?,?,?)`)
+      .run(userId, email, passwordHash, "2026-12-14");
+    database.prepare(`INSERT INTO staging_admin_mfa
+      (user_id,secret,enabled,last_step,created_at) VALUES(?,?,1,-1,?)`)
+      .run(userId, "JBSWY3DPEHPK3PXP", "2026-12-14");
+    const token = randomBytes(32).toString("hex");
+    database.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,device)
+      VALUES(?,?,?,'refund approval test')`)
+      .run(
+        createHash("sha256").update(token).digest("hex"),
+        userId,
+        Math.floor(Date.now() / 1000) + 3600,
+      );
+    return { id: userId, headers: { Cookie: `bongora_staging_session=${token}` } };
+  };
+  const initiator = makeAdmin("Refund Initiator", "refund-a@example.test");
+  const reviewer = makeAdmin("Refund Reviewer", "refund-b@example.test");
+  database.prepare("UPDATE staging_admin_bootstrap SET owner_user_id=? WHERE id=1")
+    .run(initiator.id);
+  const policy = await worker.fetch(
+    new Request("https://staging.example/api/financial-approvals/policy", {
+      method: "POST",
+      headers: { ...initiator.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        revision: 0,
+        refund_threshold_paisa: 1000,
+        payout_threshold_paisa: 1000,
+      }),
+    }),
+    env,
+  );
+  assert.equal(policy.status, 200);
+
+  const customerToken = randomBytes(32).toString("hex");
+  database.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,device)
+    VALUES(?,?,?,'refund customer')`)
+    .run(
+      createHash("sha256").update(customerToken).digest("hex"),
+      7001,
+      Math.floor(Date.now() / 1000) + 3600,
+    );
+  const orderId = Number(database.prepare(`INSERT INTO staging_orders
+    (customer_id,customer_name,phone,delivery_address,delivery_zone,payment_method,
+     subtotal_paisa,shipping_paisa,discount_paisa,total_paisa,coupon_code,created_at)
+    VALUES(7001,'Test Customer','01234567890','Test address','outside','cod',
+      12500,0,0,12500,'','2026-12-14')`)
+    .run().lastInsertRowid);
+  const itemId = Number(database.prepare(`INSERT INTO staging_order_items
+    (order_id,product_id,store_id,product_name,variant_label,quantity,
+     unit_price_paisa,line_total_paisa,status)
+    VALUES(?,11,1,'Approved item','Standard',1,12500,12500,'delivered')`)
+    .run(orderId).lastInsertRowid);
+  database.prepare(`INSERT INTO staging_sale_snapshots
+    (item_id,store_id,gross_paisa,commission_bps,commission_paisa,net_paisa,created_at)
+    VALUES(?,?,12500,500,625,11875,'2026-12-14')`)
+    .run(itemId, 1);
+  database.prepare(`INSERT INTO staging_financial_entries
+    (store_id,item_id,kind,gross_paisa,commission_paisa,net_paisa,reference,created_at)
+    VALUES(?,?,'collection',12500,625,11875,'cash-receipt-high-refund','2026-12-14')`)
+    .run(1, itemId);
+  const ticketResponse = await worker.fetch(
+    new Request("https://staging.example/api/tickets/create", {
+      method: "POST",
+      headers: {
+        Cookie: `bongora_staging_session=${customerToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        kind: "refund",
+        item_id: itemId,
+        subject: "High-value refund request",
+        body: "Please review the delivered item for a refund.",
+      }),
+    }),
+    env,
+  );
+  assert.equal(ticketResponse.status, 201);
+  const { ticket_id: ticketId } = await ticketResponse.json();
+  const updateTicket = (status, reference = "") => worker.fetch(
+    new Request("https://staging.example/api/tickets/status", {
+      method: "POST",
+      headers: { ...initiator.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ ticket_id: ticketId, status, reference }),
+    }),
+    env,
+  );
+  const review = (approvalId, reason) => worker.fetch(
+    new Request("https://staging.example/api/financial-approvals/review", {
+      method: "POST",
+      headers: { ...reviewer.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        approval_id: approvalId,
+        revision: 0,
+        status: "approved",
+        reason,
+      }),
+    }),
+    env,
+  );
+
+  assert.equal((await updateTicket("investigating")).status, 200);
+  const approvalStep = await updateTicket("approved");
+  assert.equal(approvalStep.status, 202);
+  const firstApprovalId = (await approvalStep.json()).approval_required;
+  assert.equal(
+    database.prepare("SELECT status FROM staging_support_tickets WHERE id=?")
+      .get(ticketId).status,
+    "investigating",
+  );
+  assert.equal((await review(firstApprovalId, "Independent review of refund eligibility")).status, 200);
+  assert.equal((await updateTicket("approved")).status, 200);
+  assert.equal(
+    database.prepare("SELECT COUNT(*) AS count FROM staging_financial_entries WHERE item_id=? AND kind='refund'")
+      .get(itemId).count,
+    1,
+  );
+  assert.equal((await updateTicket("resolved", "manual-refund-high-001")).status, 200);
+});
+
 test("rate-limits staging sign-in by hashed email and client address", async () => {
   const { env, database } = createCatalog();
   const makeRequest = () => new Request("https://staging.example/api/signin", {
@@ -2753,4 +4398,137 @@ test("staging demo seed creates clearly labeled public products and is rerunnabl
   assert.equal(product.name, "DEMO ONLY - Cotton Panjabi (Staging)");
   assert.equal(product.image_name, null);
   assert.equal(product.variants.length, 2);
+});
+
+test("primary admin can create and govern employee accounts", async () => {
+  const { env, database } = createCatalog();
+  const bootstrapToken = randomBytes(32).toString("hex");
+  env.ADMIN_BOOTSTRAP_TOKEN = bootstrapToken;
+  const setup = await worker.fetch(
+    new Request("https://staging.example/api/admin/first-setup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fullname: "Primary Administrator",
+        email: "owner@example.test",
+        password: "OwnerPassword123",
+        setup_key: bootstrapToken,
+      }),
+    }),
+    env,
+  );
+  assert.equal(setup.status, 201);
+  const ownerId = database.prepare(
+    "SELECT user_id FROM staging_credentials WHERE email=?",
+  ).get("owner@example.test").user_id;
+  database.prepare(
+    "INSERT INTO staging_admin_mfa(user_id,secret,enabled,last_step,created_at) VALUES(?,?,?,?,?)",
+  ).run(ownerId, "JBSWY3DPEHPK3PXP", 1, -1, "2026-12-14");
+
+  const login = await worker.fetch(
+    new Request("https://staging.example/api/admin-signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "owner@example.test",
+        password: "OwnerPassword123",
+        otp: stagingTotpForTest("JBSWY3DPEHPK3PXP"),
+      }),
+    }),
+    env,
+  );
+  assert.equal(login.status, 200);
+  const ownerToken = login.headers.get("set-cookie").match(
+    /^bongora_staging_session=([a-f0-9]{64})/,
+  )[1];
+  const ownerAuth = { Cookie: `bongora_staging_session=${ownerToken}` };
+
+  const create = await worker.fetch(
+    new Request("https://staging.example/api/team/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...ownerAuth },
+      body: JSON.stringify({
+        fullname: "Support Employee",
+        email: "employee@example.test",
+        password: "Temporary123",
+        staff_role: "support_agent",
+        title: "Support Specialist",
+        department: "Customer Care",
+        permissions: [],
+      }),
+    }),
+    env,
+  );
+  assert.equal(create.status, 201);
+  const created = await create.json();
+  assert.equal(
+    database.prepare("SELECT role FROM staging_users WHERE id=?").get(created.user_id).role,
+    "employee",
+  );
+
+  const employeeLogin = await worker.fetch(
+    new Request("https://staging.example/api/employee-signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "employee@example.test",
+        password: "Temporary123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(employeeLogin.status, 200);
+  const employeeToken = employeeLogin.headers.get("set-cookie").match(
+    /^bongora_staging_session=([a-f0-9]{64})/,
+  )[1];
+  const employeeAuth = { Cookie: `bongora_staging_session=${employeeToken}` };
+
+  const locked = await worker.fetch(
+    new Request("https://staging.example/api/team/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...employeeAuth },
+      body: JSON.stringify({ fullname: "Support Employee", phone: "+8801712345678" }),
+    }),
+    env,
+  );
+  assert.equal(locked.status, 403);
+
+  const changed = await worker.fetch(
+    new Request("https://staging.example/api/account/change-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...employeeAuth },
+      body: JSON.stringify({
+        current_password: "Temporary123",
+        new_password: "EmployeePassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(changed.status, 200);
+
+  const relogin = await worker.fetch(
+    new Request("https://staging.example/api/employee-signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "employee@example.test",
+        password: "EmployeePassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(relogin.status, 200);
+  const reToken = relogin.headers.get("set-cookie").match(
+    /^bongora_staging_session=([a-f0-9]{64})/,
+  )[1];
+  const reAuth = { Cookie: `bongora_staging_session=${reToken}` };
+  const self = await worker.fetch(
+    new Request("https://staging.example/api/team/self", { headers: reAuth }),
+    env,
+  );
+  assert.equal(self.status, 200);
+  const body = await self.json();
+  assert.equal(body.owner, false);
+  assert.equal(body.employee.staff_role, "support_agent");
+  assert.deepEqual(body.employee.permissions, ["support"]);
 });

@@ -2,6 +2,96 @@
 
 Last updated: 2026-12-14
 
+## Cloudflare staging live deployment — DEPLOYED — 2026-12-14
+
+- Deployed the reviewed Worker and static assets to the safe staging hostname
+  `https://staging.bongorabd.com`.
+- Wrangler authentication and account resources were verified. Remote staging D1
+  migration `0027_staging_employee_management.sql` was applied; Wrangler reports
+  no pending migrations.
+- Live smoke checks passed: `/healthz` returned HTTP 200, `/api/staging/status`
+  returned HTTP 200, and the Bengali homepage returned HTTP 200.
+- The Employee/Team management API, password-change lifecycle and primary-admin
+  ownership checks were added and covered by a focused Node test.
+- Verification: Cloudflare tests passed **47/47**, TypeScript typecheck passed,
+  and Wrangler dry-run bundled successfully.
+- This deployment is staging-only. The production apex, production D1, real
+  account/catalog data import and DNS cutover remain gated. R2 and external
+  payment/courier/email/SMS integrations remain unavailable.
+
+## Cloudflare admin homepage content — IMPLEMENTED; STAGING SCHEMA APPLIED
+
+- Added MFA-protected website settings and text-only homepage banner APIs with
+  audit events, validation, safe local links and an eight-visible-banner cap.
+  The admin dashboard can edit homepage text, category visibility/order,
+  featured product IDs and delivery fees; the homepage and staging checkout
+  use those values.
+- Added additive D1 migration `0025_staging_homepage_content.sql`. No images or
+  external media storage are used. Applied it to the configured remote staging
+  D1 and verified Wrangler reports no pending migrations and both tables exist.
+- Local regression tests passed **46/46**, TypeScript typecheck and dashboard
+  JavaScript syntax checks passed, and Wrangler `deploy --dry-run` bundled.
+  No Worker deployment, production migration, commit or push was performed.
+- The broader Python-to-Cloudflare migration remains IN PROGRESS; no production
+  deployment or DNS change is authorized by this work.
+
+## Cloudflare seller store identity governance — IMPLEMENTED; STAGING MIGRATION APPLIED
+
+- Added seller-scoped store profile reads and approval-based identity change
+  requests. Sellers can view request history and withdraw pending changes; only
+  MFA-protected admins can approve or reject, with stale-profile checks and
+  audit events.
+- Added the admin review queue and seller submission/history UI. No identity
+  change becomes public before approval.
+- Added migration `0026_store_identity_change_requests.sql` and applied it to
+  the configured remote staging D1. Regression tests passed **46/46**,
+  TypeScript typecheck and both dashboard JavaScript syntax checks passed, and
+  Wrangler `deploy --dry-run` bundled. No Worker deployment occurred.
+- Employee/seller-staff delegation, private-media delivery and remaining
+  Python business modules are still not ported; overall parity stays in progress.
+
+## Cloudflare seller product management and moderation — IMPLEMENTED; STAGING SCHEMA APPLIED
+
+- Added seller-scoped product listing, creation, editing, soft removal and
+  variants, plus an MFA-protected admin review queue. Products remain private
+  while pending; approval publishes them, while rejection requires a reason
+  that the seller can see. Seller edits and variant changes return listings to
+  pending review.
+- Added D1 migration `0024_catalog_product_moderation.sql` for review timestamp
+  and rejection feedback. Applied it to the configured remote staging D1 and
+  verified the columns exist and Wrangler reports no pending migrations. No
+  Worker deployment, production migration, commit or push was performed.
+- Added MFA-protected category listing, editing, creation and deletion, with
+  safeguards for product/child references and hidden-parent visibility.
+- Image uploads and the rest of the unported Python
+  workflows remain outstanding. Full Python-to-Cloudflare
+  parity remains IN PROGRESS; no real source store/product inventory was
+  available to import.
+
+## Cloudflare staging admin, seller, support and finance workflows — IMPLEMENTED
+
+- Added one-use admin bootstrap, MFA-enforced admin operations, owner-only
+  financial-policy changes, a separately authenticated additional-admin flow,
+  seller application review and seller order/tracking/payout dashboards.
+- Added owner-assisted account recovery, customer support/refund tickets,
+  manual COD collection/refund ledger entries, payout status and external
+  reference recording, and independent MFA-admin approval for high-value
+  financial actions. These flows record manual operator actions and do not
+  transfer money or call payment, courier, email or SMS providers.
+- Applied remote staging D1 migrations 0022 and 0023 to the configured
+  `bongora-catalog-staging` database. `wrangler d1 migrations list CATALOG
+  --remote` reports no pending migrations. Production D1/DNS and Worker deploy
+  were not changed.
+- Local verification: Cloudflare tests **46/46 passed**, TypeScript typecheck
+  passed, dashboard JavaScript syntax checks passed, Wrangler `deploy --dry-run`
+  bundled successfully, and targeted `git diff --check` passed.
+- Setup still requires an operator to configure the secret
+  `ADMIN_BOOTSTRAP_TOKEN`; no secret was created or committed. TOTP secrets are
+  currently stored in staging D1, so do not onboard real admin accounts until
+  encryption at rest is added and reviewed. Paid provider integrations and
+  private-media delivery remain deferred; they do not block these manual
+  staging workflows.
+
 ## Cloudflare staging demo catalog — COMPLETED — 2026-12-14
 
 - Added a staging-only, rerunnable SQL seed for one explicitly synthetic demo

@@ -1,5 +1,8 @@
 # BongoraBD Cloudflare Staging Worker
 
+Live staging deployment: `https://staging.bongorabd.com`. This hostname uses
+the staging D1 database and synthetic data; it is not a production cutover.
+
 This package is the TypeScript/Workers migration target. Legacy Python files
 remain in the repository only as a read-only behavior/data baseline and are not
 used by the live Cloudflare package. The package does not contain production
@@ -66,10 +69,11 @@ data migration and release-readiness gates pass.
 
 - Worker Static Assets serves customer sign-in/signup, cart, orders, profile,
   wishlist and notifications pages, plus the public seller application page and
-  required static files.
+  required static files. It also serves the staged admin, seller, recovery and
+  support pages behind role/session checks.
   Private customer pages require an active customer session, and the seller
-  application-status page requires a seller session. Seller/admin dashboards
-  are intentionally not served. Existing `.html` paths are retained.
+  application-status page requires a seller session. Existing `.html` paths
+  are retained.
 - `GET`/`HEAD /healthz`: Worker liveness only; it does not claim D1 readiness.
 - `GET`/`HEAD /api/products`: at most 1,000 approved products from active stores.
 - `GET`/`HEAD /api/product?id={id}`: one approved product, or `null` when not
@@ -82,8 +86,8 @@ data migration and release-readiness gates pass.
   visible categories and approved products.
 - `GET`/`HEAD /info.html?topic={topic}`: public help, FAQ and policy pages from
   the existing four-language source; FAQ pages include `FAQPage` structured data.
-- `GET`/`HEAD /service-center.html`: public self-help links. The private support
-  inbox and message submission remain disabled in the read-only staging preview.
+- `GET`/`HEAD /service-center.html`: public self-help links and staging inbox
+  link. Inbox pages require an active signed-in customer, seller or admin.
 - `GET`/`HEAD /journal.html` and `/journal/{id}/{slug}`: paginated public article
   index and server-rendered published article pages; known historical slugs
   redirect to their canonical URL.
@@ -123,12 +127,48 @@ data migration and release-readiness gates pass.
 - `POST /api/seller-register`: creates a `seller_pending` staging account and
   pending seller application atomically. `POST /api/seller-signin` accepts
   seller and pending-seller accounts; `GET /api/seller-status` returns the
-  signed-in applicant's review status. Review/approval and seller dashboards
-  are not implemented yet.
+  signed-in applicant's review status. MFA-protected admins can review
+  applications; approved sellers get a store-scoped order, manual tracking,
+  payout-request dashboard and `GET /api/seller/products`,
+  `GET /api/seller/product-options?id={id}` and
+  `POST /api/seller/product-variants`. Variant stock is synchronized to the
+  parent listing and removed variants are deactivated so order snapshots stay
+  intact. `POST /api/seller/product-create` submits a product with a visible
+  category, validated price/stock and a bounded description;
+  `POST /api/seller/product-update` edits a store-owned product and sends it
+  for review again. `POST /api/seller/product-delete` soft-removes a product
+  while retaining its record. All new/edited listings remain pending until
+  admin review.
+- `GET /api/admin/products` and `POST /api/admin/product-review`: MFA-protected
+  product listing and approve/reject actions for pending products. Rejections
+  require a reason, which is returned privately to the owning seller. Product
+  image uploads are not yet migrated.
+- `GET /api/admin/categories`, `POST /api/admin/categories/save` and
+  `POST /api/admin/categories/delete`: MFA-protected category management with
+  visible-parent validation and protection against deleting categories still
+  used by products or child categories. Category image uploads are unavailable
+  without a media storage provider.
+- `GET`/`POST /api/admin/website-settings`, `GET /api/admin/banners`,
+  `POST /api/admin/banners/save` and `POST /api/admin/banners/delete`:
+  MFA-protected homepage text, visibility/order, featured-product and shipping
+  settings plus text-only local-link banners. External banner destinations and
+  image uploads are rejected. Homepage and checkout consume the supported
+  settings; no media storage provider is required.
+- `GET`/`POST /api/seller/store`, `GET /api/store-changes`,
+  `POST /api/store-changes/review` and `POST /api/store-changes/withdraw`:
+  sellers submit store name/category/description changes for review while the
+  approved identity stays public; MFA-protected admins approve or reject with
+  an auditable decision, and sellers can withdraw pending requests.
 - `POST /api/signin` and `/api/signout`, plus `GET /api/me`: customer session
-  endpoints matching the existing frontend contract. Account recovery, MFA,
-  admin sign-in, application review and role-specific dashboards are not
-  migrated yet.
+  endpoints matching the existing frontend contract. Admin sign-in, TOTP MFA
+  enrollment/recovery codes, one-use bootstrap and additional-admin creation
+  are available in staging. Initial bootstrap requires the operator-configured
+  `ADMIN_BOOTSTRAP_TOKEN` Worker secret.
+  The first bootstrapped admin is the financial-policy owner; additional admins
+  can review high-value requests but cannot change approval thresholds.
+  TOTP secrets are stored in the staging D1 database; do not use this draft
+  workflow for real administrator accounts until secret-at-rest protection is
+  added and reviewed.
   Sign-in attempts are limited by hashed email and Cloudflare
   client IP subjects; raw addresses are not stored in the limiter.
 - `GET`/`POST /api/customer/cart`, `POST /api/cart/quote`, and
@@ -149,8 +189,23 @@ data migration and release-readiness gates pass.
 - `GET /api/orders/history?item_id={id}` and
   `POST /api/orders/cancel`: customer-owned item status history and
   cancellable COD-item handling. Cancellation atomically changes status,
-  restores stock and recalculates the order total. Refund/return workflows and
-  live courier tracking are not migrated.
+  restores stock and recalculates the order total. Sellers can update allowed
+  order statuses and record manual courier/tracking references; no courier
+  provider is connected.
+- `POST /api/account/reset-request`, `GET /api/account/recovery-requests`,
+  `POST /api/account/reset-issue` and `POST /api/account/reset`: owner-assisted
+  account recovery with explicit identity-verification attestation, expiry,
+  one-use token and session revocation. No email/SMS delivery or automated
+  identity verification is configured.
+- `/api/tickets/*`: customer-owned support/refund/dispute requests, threaded
+  replies and admin status handling. Refunds require a confirmed COD collection;
+  high-value refunds require a separate MFA-enabled admin review.
+- `/api/finance/*` and `/api/financial-approvals/*`: manual COD collection
+  ledger, seller payout reservation/status tracking, external payment reference
+  recording, and independent review for high-value refunds/payouts. These
+  endpoints record operator actions only; they do not move money or invoke a
+  payment provider. Policy thresholds and the action audit trail are stored in
+  D1.
 - `GET /api/wishlist` and `GET /api/wishlist/status?ids={id,...}`, plus
   `POST /api/wishlist/save`: customer-owned wishlist reads and idempotent save
   state updates matching the existing frontend contract. Only approved products
@@ -161,9 +216,10 @@ data migration and release-readiness gates pass.
   ownership-scoped read state. Email/SMS delivery and scheduled flash-discount
   pricing are not implemented.
 - `GET /api/staging/status`: reports required staging migrations and explicitly
-  labels finance/private-media as schema-only.
+  distinguishes implemented manual finance workflows from unavailable
+  payment/courier integrations and private media.
 
-All other writes and routes are unavailable. The staging mutations do not use
+Any unlisted writes and routes are unavailable. The staging mutations do not use
 live providers or production data. The response fields follow the existing
 public catalog API. Amounts remain integer paisa.
 The metadata API returns canonical and image paths; the product page resolves
@@ -172,6 +228,13 @@ Product images are served only when a configured media source is available;
 currently no media source is configured, so a clear placeholder is shown.
 Public pages remain read-only; the COD checkout routes are isolated to the
 staging projection and are not live purchase functionality.
+
+Migrations `0022_staging_admin_mfa.sql`,
+`0023_staging_recovery_support_finance.sql` and
+`0024_catalog_product_moderation.sql` are required for these workflows.
+All three have been applied to the configured remote staging D1; Wrangler
+reports no pending migrations and the new moderation columns are present. The
+Worker has not been deployed, and no production migration has been performed.
 
 ## Data projection and local import preparation
 
