@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { pbkdf2Sync, randomBytes } from "node:crypto";
 import worker from "../src/index.ts";
 
 class LocalPreparedStatement {
@@ -23,6 +24,17 @@ class LocalPreparedStatement {
   async first() {
     return this.database.prepare(this.sql).get(...this.values) ?? null;
   }
+
+  async run() {
+    const result = this.database.prepare(this.sql).run(...this.values);
+    return {
+      success: true,
+      meta: {
+        changes: result.changes,
+        last_row_id: result.lastInsertRowid,
+      },
+    };
+  }
 }
 
 class LocalD1 {
@@ -32,6 +44,21 @@ class LocalD1 {
 
   prepare(sql) {
     return new LocalPreparedStatement(this.database, sql);
+  }
+
+  async batch(statements) {
+    this.database.exec("BEGIN");
+    try {
+      const results = [];
+      for (const statement of statements) {
+        results.push(await statement.run());
+      }
+      this.database.exec("COMMIT");
+      return results;
+    } catch (error) {
+      this.database.exec("ROLLBACK");
+      throw error;
+    }
   }
 }
 
@@ -100,6 +127,35 @@ function createCatalog() {
   database.exec(
     readFileSync(new URL("../migrations/0010_staging_transaction_projection.sql", import.meta.url), "utf8"),
   );
+  database.exec(
+    readFileSync(new URL("../migrations/0011_staging_identity_and_checkout.sql", import.meta.url), "utf8"),
+  );
+  const customerSalt = randomBytes(16);
+  const customerDigest = pbkdf2Sync(
+    "TestPassword123",
+    customerSalt,
+    100_000,
+    32,
+    "sha256",
+  );
+  database
+    .prepare("INSERT INTO staging_users (id, role, active) VALUES (?, ?, ?)")
+    .run(7001, "customer", 1);
+  database
+    .prepare(`INSERT INTO staging_credentials
+      (user_id, email, password_hash, updated_at)
+      VALUES (?, ?, ?, ?)`)
+    .run(
+      7001,
+      "customer@example.test",
+      `staging_pbkdf2$100000$${customerSalt.toString("hex")}$${customerDigest.toString("hex")}`,
+      "2026-12-14",
+    );
+  database
+    .prepare(`INSERT INTO staging_checkout_coupons
+      (code, discount_paisa, minimum_paisa, active, per_customer_limit)
+      VALUES (?, ?, ?, ?, ?)`)
+    .run("SAVE10", 1000, 10000, 1, 1);
   database
     .prepare(
       "INSERT INTO catalog_stores (id, name, seller_code, active) VALUES (?, ?, ?, ?)",
@@ -480,7 +536,7 @@ test("rejects malformed IDs and write methods", async () => {
     env,
   );
   assert.equal(write.status, 405);
-  assert.equal(write.headers.get("allow"), "GET, HEAD");
+  assert.equal(write.headers.get("allow"), "GET, HEAD, POST");
 });
 
 test("lists visible categories and supports bounded catalog search", async () => {
@@ -1051,19 +1107,9 @@ test("reports staging migration completion without exposing live-cutover state",
     live_d1: false,
     live_r2: false,
     live_dns: false,
-    write_routes: "disabled",
-    completed: ["catalog", "identity_schema", "cart_schema", "financial_schema", "private_media_schema"],
-    unavailable: ["credential_port", "checkout_write", "live_import", "production_deploy"],
-  });
-
-  assert.throws(() => {
-    database.prepare(`INSERT INTO staging_orders
-      (id, customer_id, customer_name, phone, delivery_address, delivery_zone,
-       payment_method, subtotal_paisa, shipping_paisa, discount_paisa,
-       total_paisa, status, coupon_code, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(1, 999, "Test", "+8801700000000", "Test address", "outside",
-        "cod", 100, 120, 0, 220, "placed", "", "2026-12-14");
+    write_routes: "staging_only",
+    completed: ["catalog", "identity", "cart", "checkout", "financial_schema", "private_media_schema"],
+    unavailable: ["live_import", "live_checkout", "production_deploy"],
   });
 
   const invalidWrite = await worker.fetch(
@@ -1071,6 +1117,110 @@ test("reports staging migration completion without exposing live-cutover state",
     env,
   );
   assert.equal(invalidWrite.status, 405);
+});
+
+test("supports staging login, cart, quote, checkout and idempotency", async () => {
+  const { env } = createCatalog();
+  const login = await worker.fetch(
+    new Request("https://staging.example/api/staging/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "customer@example.test",
+        password: "TestPassword123",
+      }),
+    }),
+    env,
+  );
+  assert.equal(login.status, 200);
+  const setCookie = login.headers.get("set-cookie");
+  assert.match(setCookie, /^bongora_staging_session=[a-f0-9]{64}/);
+  const token = setCookie.match(/^bongora_staging_session=([a-f0-9]{64})/)?.[1];
+  assert.ok(token);
+  const auth = { Cookie: `bongora_staging_session=${token}` };
+
+  const cart = await worker.fetch(
+    new Request("https://staging.example/api/customer/cart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ items: [{ id: 11, quantity: 1, variant_id: 201 }] }),
+    }),
+    env,
+  );
+  assert.equal(cart.status, 200);
+  assert.equal((await cart.json()).revision, 1);
+
+  const quote = await worker.fetch(
+    new Request("https://staging.example/api/cart/quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({
+        items: [{ id: 11, quantity: 1, variant_id: 201 }],
+        delivery_zone: "dhaka",
+        coupon_code: "SAVE10",
+      }),
+    }),
+    env,
+  );
+  assert.equal(quote.status, 200);
+  const quoteBody = await quote.json();
+  assert.equal(quoteBody.subtotal_paisa, 12000);
+  assert.equal(quoteBody.shipping_paisa, 6000);
+  assert.equal(quoteBody.discount_paisa, 1000);
+  assert.equal(quoteBody.total_paisa, 17000);
+
+  const requestKey = "staging_checkout_key_123456";
+  const orderRequest = {
+    items: [{ id: 11, quantity: 1, variant_id: 201 }],
+    delivery_confirmed: true,
+    customer_name: "Test Customer",
+    phone: "+8801700000000",
+    delivery_address: "Test staging address",
+    delivery_zone: "dhaka",
+    payment_method: "cod",
+    coupon_code: "SAVE10",
+    request_key: requestKey,
+  };
+  const first = await worker.fetch(
+    new Request("https://staging.example/api/orders/place", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify(orderRequest),
+    }),
+    env,
+  );
+  assert.equal(first.status, 201);
+  const firstBody = await first.json();
+  assert.equal(firstBody.total_paisa, 17000);
+
+  const repeated = await worker.fetch(
+    new Request("https://staging.example/api/orders/place", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify(orderRequest),
+    }),
+    env,
+  );
+  assert.equal(repeated.status, 200);
+  assert.equal((await repeated.json()).already_placed, true);
+
+  const history = await worker.fetch(
+    new Request("https://staging.example/api/orders/history", {
+      headers: auth,
+    }),
+    env,
+  );
+  assert.equal(history.status, 200);
+  assert.equal((await history.json()).orders.length, 1);
+
+  const logout = await worker.fetch(
+    new Request("https://staging.example/api/staging/logout", {
+      method: "POST",
+      headers: auth,
+    }),
+    env,
+  );
+  assert.equal(logout.status, 200);
 });
 
 test("surfaces database failures as unavailable instead of an empty catalog", async () => {

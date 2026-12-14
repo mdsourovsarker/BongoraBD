@@ -5,6 +5,12 @@ interface Env {
   PUBLIC_MEDIA?: R2Bucket;
 }
 
+interface StagingUser {
+  id: number;
+  role: "customer" | "seller" | "seller_pending" | "admin" | "employee";
+  active: number;
+}
+
 interface CatalogProduct {
   id: number;
   product_code: string | null;
@@ -225,6 +231,87 @@ function jsonResponse(
     status,
     headers,
   });
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function makeStagingPassword(password: string): Promise<string> {
+  if (password.length < 8 || password.length > 128) throw new TypeError("Password must be 8-128 characters");
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 100_000 },
+    key,
+    256,
+  );
+  const hex = (bytes: Uint8Array) =>
+    Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `staging_pbkdf2$100000$${hex(salt)}$${hex(new Uint8Array(bits))}`;
+}
+
+async function verifyStagingPassword(password: string, stored: string): Promise<boolean> {
+  const parts = stored.split("$");
+  if (parts.length !== 4 || parts[0] !== "staging_pbkdf2") return false;
+  const iterations = Number(parts[1]);
+  if (!Number.isSafeInteger(iterations) || iterations < 1_000 || iterations > 1_000_000) return false;
+  const salt = Uint8Array.from(parts[2].match(/.{2}/g)?.map((byte) => Number.parseInt(byte, 16)) ?? []);
+  const expected = parts[3];
+  if (salt.length !== 16 || !/^[a-f0-9]{64}$/.test(expected)) return false;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations },
+    key,
+    256,
+  );
+  const actual = Array.from(new Uint8Array(bits), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return actual === expected;
+}
+
+function bearerOrCookie(request: Request): string {
+  const authorization = request.headers.get("Authorization");
+  if (authorization?.startsWith("Bearer ")) return authorization.slice(7).trim();
+  const cookie = request.headers.get("Cookie") ?? "";
+  const match = /(?:^|;\s*)bongora_staging_session=([^;]+)/.exec(cookie);
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+async function stagingUser(request: Request, db: D1Database): Promise<StagingUser | null> {
+  const token = bearerOrCookie(request);
+  if (!/^[a-f0-9]{64}$/.test(token)) return null;
+  const tokenHash = await sha256Hex(token);
+  const now = Math.floor(Date.now() / 1000);
+  return db
+    .prepare(`SELECT u.id,u.role,u.active
+      FROM staging_sessions s JOIN staging_users u ON u.id=s.user_id
+      WHERE s.id=? AND s.revoked_at IS NULL AND s.expires_at>?`)
+    .bind(tokenHash, now)
+    .first<StagingUser>();
+}
+
+async function readJson(request: Request): Promise<Record<string, unknown>> {
+  if (!request.headers.get("Content-Type")?.toLowerCase().includes("application/json")) {
+    throw new TypeError("Content-Type must be application/json");
+  }
+  const value = await request.json();
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError("JSON object required");
+  }
+  return value as Record<string, unknown>;
 }
 
 async function listProducts(db: D1Database): Promise<CatalogProduct[]> {
@@ -2312,9 +2399,295 @@ async function servePublicMedia(
   });
 }
 
+function validateNormalizedCart(value: unknown): Array<{ id: number; quantity: number; variant_id: number | null }> {
+  if (!Array.isArray(value) || value.length > 30) throw new TypeError("Cart must contain 0-30 products");
+  const normalized: Array<{ id: number; quantity: number; variant_id: number | null }> = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== "object") throw new TypeError("Invalid cart item");
+    const id = (item as Record<string, unknown>).id;
+    const quantity = (item as Record<string, unknown>).quantity;
+    const variantId = (item as Record<string, unknown>).variant_id;
+    if (!Number.isInteger(id) || Number(id) <= 0 || !Number.isInteger(quantity) ||
+        Number(quantity) < 1 || Number(quantity) > 20 ||
+        (variantId !== null && variantId !== undefined &&
+          (!Number.isInteger(variantId) || Number(variantId) <= 0))) {
+      throw new TypeError("Invalid cart item");
+    }
+    const vid = typeof variantId === "number" ? variantId : null;
+    const key = `${Number(id)}:${vid ?? 0}`;
+    if (seen.has(key)) throw new TypeError("Duplicate product variant");
+    seen.add(key);
+    normalized.push({ id: Number(id), quantity: Number(quantity), variant_id: vid });
+  }
+  return normalized;
+}
+
+async function stagingLogin(request: Request, db: D1Database): Promise<Response> {
+  const data = await readJson(request);
+  const email = typeof data.email === "string" ? data.email.trim().toLowerCase().slice(0, 254) : "";
+  const password = typeof data.password === "string" ? data.password : "";
+  const credential = await db
+    .prepare(`SELECT c.user_id,c.password_hash,u.role,u.active
+      FROM staging_credentials c JOIN staging_users u ON u.id=c.user_id
+      WHERE c.email=?`)
+    .bind(email)
+    .first<{ user_id: number; password_hash: string; role: StagingUser["role"]; active: number }>();
+  const valid = credential?.active === 1 &&
+    await verifyStagingPassword(password, credential.password_hash);
+  if (!credential || !valid) return jsonResponse(request, 401, { error: "Invalid staging credentials" });
+  const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = Array.from(tokenBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const tokenHash = await sha256Hex(token);
+  const now = Math.floor(Date.now() / 1000);
+  await db.prepare(`INSERT INTO staging_sessions(id,user_id,expires_at,revoked_at,device)
+    VALUES(?,?,?,NULL,?)`)
+    .bind(tokenHash, credential.user_id, now + 7 * 24 * 60 * 60,
+      (request.headers.get("User-Agent") ?? "Unknown").slice(0, 160))
+    .run();
+  const response = jsonResponse(request, 200, { user_id: credential.user_id, role: credential.role });
+  response.headers.set("Set-Cookie",
+    `bongora_staging_session=${encodeURIComponent(token)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800`);
+  return response;
+}
+
+async function stagingLogout(request: Request, db: D1Database): Promise<Response> {
+  const token = bearerOrCookie(request);
+  if (/^[a-f0-9]{64}$/.test(token)) {
+    await db.prepare("UPDATE staging_sessions SET revoked_at=? WHERE id=?")
+      .bind(Math.floor(Date.now() / 1000), await sha256Hex(token))
+      .run();
+  }
+  const response = jsonResponse(request, 200, { message: "Signed out" });
+  response.headers.set("Set-Cookie",
+    "bongora_staging_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0");
+  return response;
+}
+
+async function stagingCart(request: Request, db: D1Database): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.active !== 1) return jsonResponse(request, 403, { error: "Account unavailable" });
+  if (user.role !== "customer") return jsonResponse(request, 403, { error: "Customer login required" });
+  if (request.method === "GET") {
+    const row = await db.prepare(
+      "SELECT payload,revision,updated_at FROM staging_customer_carts WHERE user_id=?",
+    ).bind(user.id).first<{ payload: string; revision: number; updated_at: number }>();
+    let items: unknown = [];
+    try { items = row ? JSON.parse(row.payload) : []; } catch { items = []; }
+    return jsonResponse(request, 200, {
+      items,
+      revision: row?.revision ?? 0,
+      updated_at: row?.updated_at ?? 0,
+    });
+  }
+  const data = await readJson(request);
+  const items = validateNormalizedCart(data.items);
+  const row = await db.prepare("SELECT revision FROM staging_customer_carts WHERE user_id=?")
+    .bind(user.id).first<{ revision: number }>();
+  const revision = (row?.revision ?? 0) + 1;
+  const updatedAt = Math.floor(Date.now() / 1000);
+  await db.prepare(`INSERT INTO staging_customer_carts(user_id,payload,revision,updated_at)
+    VALUES(?,?,?,?)
+    ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload,
+    revision=excluded.revision,updated_at=excluded.updated_at`)
+    .bind(user.id, JSON.stringify(items), revision, updatedAt)
+    .run();
+  return jsonResponse(request, 200, { items, revision, updated_at: updatedAt });
+}
+
+async function stagingQuote(
+  request: Request,
+  db: D1Database,
+  suppliedData?: Record<string, unknown>,
+): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer login required" });
+  }
+  const data = suppliedData ?? await readJson(request);
+  const items = validateNormalizedCart(data.items);
+  if (!items.length) throw new TypeError("Cart must contain at least one product");
+  if (data.delivery_zone !== "dhaka" && data.delivery_zone !== "outside") {
+    throw new TypeError("Choose a delivery zone");
+  }
+  let subtotal = 0;
+  const quote: unknown[] = [];
+  for (const item of items) {
+    const product = await db.prepare(`SELECT p.id,p.store_id,p.name,p.price_paisa,p.stock,p.status,
+      s.active AS store_active FROM catalog_products p JOIN catalog_stores s ON s.id=p.store_id
+      WHERE p.id=?`)
+      .bind(item.id).first<{ id: number; store_id: number; name: string; price_paisa: number; stock: number; status: string; store_active: number }>();
+    if (!product || product.status !== "approved" || product.store_active !== 1) {
+      throw new RangeError(`Product #${item.id} unavailable`);
+    }
+    let unitPrice = product.price_paisa;
+    let available = product.stock;
+    let variantId: number | null = null;
+    let variantLabel = "";
+    if (item.variant_id !== null) {
+      const variant = await db.prepare(`SELECT id,sku,size,color,model,price_paisa,stock,active
+        FROM catalog_variants WHERE id=? AND product_id=?`)
+        .bind(item.variant_id, item.id).first<{ id: number; size: string; color: string; model: string; price_paisa: number; stock: number; active: number }>();
+      if (!variant || variant.active !== 1) throw new RangeError("Select a valid product variant");
+      if (variant.stock < item.quantity) throw new RangeError("Selected variant is unavailable or insufficient stock");
+      unitPrice = variant.price_paisa;
+      available = variant.stock;
+      variantId = variant.id;
+      variantLabel = [variant.size, variant.color, variant.model].filter(Boolean).join(" · ");
+    } else if (product.stock < item.quantity) {
+      throw new RangeError("Insufficient stock");
+    }
+    const lineTotal = unitPrice * item.quantity;
+    subtotal += lineTotal;
+    quote.push({
+      id: item.id,
+      variant_id: variantId,
+      variant_label: variantLabel,
+      store_id: product.store_id,
+      name: product.name,
+      quantity: item.quantity,
+      unit_price_paisa: unitPrice,
+      line_total_paisa: lineTotal,
+      stock: available,
+    });
+  }
+  let discount = 0;
+  let couponCode = typeof data.coupon_code === "string" ? data.coupon_code.trim().slice(0, 40).toUpperCase() : "";
+  if (couponCode) {
+    const coupon = await db.prepare(`SELECT code,discount_paisa,minimum_paisa,per_customer_limit
+      FROM staging_checkout_coupons WHERE code=? AND active=1`).bind(couponCode)
+      .first<{ code: string; discount_paisa: number; minimum_paisa: number; per_customer_limit: number }>();
+    if (!coupon || subtotal < coupon.minimum_paisa) throw new RangeError("Coupon is unavailable");
+    const used = await db.prepare(`SELECT COUNT(*) AS count FROM staging_coupon_redemptions
+      WHERE coupon_code=? AND customer_id=?`).bind(couponCode, user.id)
+      .first<{ count: number }>();
+    if ((used?.count ?? 0) >= coupon.per_customer_limit) throw new RangeError("Coupon use limit reached");
+    discount = Math.min(coupon.discount_paisa, subtotal);
+  } else {
+    couponCode = "";
+  }
+  const shipping = data.delivery_zone === "dhaka" ? 6000 : 12000;
+  return jsonResponse(request, 200, {
+    items: quote,
+    subtotal_paisa: subtotal,
+    shipping_paisa: shipping,
+    discount_paisa: discount,
+    total_paisa: Math.max(0, subtotal + shipping - discount),
+    coupon_code: couponCode,
+    delivery_zone: data.delivery_zone,
+  });
+}
+
+async function stagingPlaceOrder(request: Request, db: D1Database): Promise<Response> {
+  const user = await stagingUser(request, db);
+  if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+  if (user.role !== "customer" || user.active !== 1) {
+    return jsonResponse(request, 403, { error: "Customer login required" });
+  }
+  const data = await readJson(request);
+  if (data.delivery_confirmed !== true) throw new TypeError("Confirm delivery address and contact information");
+  const name = typeof data.customer_name === "string" ? data.customer_name.trim() : "";
+  const phone = typeof data.phone === "string" ? data.phone.trim() : "";
+  const address = typeof data.delivery_address === "string" ? data.delivery_address.trim() : "";
+  if (name.length < 2 || name.length > 100 || !/^\+?[0-9]{10,15}$/.test(phone) ||
+      address.length < 10 || address.length > 400) {
+    throw new TypeError("Enter valid name, phone and delivery address");
+  }
+  if (data.delivery_zone !== "dhaka" && data.delivery_zone !== "outside") {
+    throw new TypeError("Choose a delivery zone");
+  }
+  if (data.payment_method !== "cod") throw new TypeError("Only COD is supported");
+  const requestKey = typeof data.request_key === "string" ? data.request_key : "";
+  if (!/^[a-zA-Z0-9_-]{16,100}$/.test(requestKey)) throw new TypeError("Invalid order request key");
+  const items = validateNormalizedCart(data.items);
+  if (!items.length) throw new TypeError("Cart must contain at least one product");
+  const quote = await stagingQuote(request, db, data);
+  if (quote.status !== 200) return quote;
+  const quoteBody = await quote.json() as {
+    items: Array<{ id: number; variant_id: number | null; variant_label: string; store_id: number;
+      name: string; quantity: number; unit_price_paisa: number; line_total_paisa: number }>;
+    subtotal_paisa: number; shipping_paisa: number; discount_paisa: number;
+    total_paisa: number; coupon_code: string;
+  };
+  const payloadHash = await sha256Hex(JSON.stringify({
+    items: items.map((item) => [item.id, item.variant_id ?? 0, item.quantity]).sort(),
+    name, phone, address, zone: data.delivery_zone, payment: "cod",
+    coupon: quoteBody.coupon_code,
+  }));
+  const previous = await db.prepare(`SELECT order_id,payload_hash FROM staging_order_request_keys
+    WHERE customer_id=? AND request_key=?`).bind(user.id, requestKey)
+    .first<{ order_id: number; payload_hash: string }>();
+  if (previous) {
+    if (previous.payload_hash !== payloadHash) return jsonResponse(request, 409, {
+      error: "Checkout key was already used for different order details",
+    });
+    const existing = await db.prepare(`SELECT subtotal_paisa,shipping_paisa,total_paisa
+      FROM staging_orders WHERE id=? AND customer_id=?`)
+      .bind(previous.order_id, user.id)
+      .first<{ subtotal_paisa: number; shipping_paisa: number; total_paisa: number }>();
+    if (existing) return jsonResponse(request, 200, {
+      message: "Order already placed",
+      order_id: previous.order_id,
+      ...existing,
+      already_placed: true,
+    });
+  }
+  const orderResult = await db.prepare(`INSERT INTO staging_orders
+    (customer_id,customer_name,phone,delivery_address,delivery_zone,payment_method,
+     subtotal_paisa,shipping_paisa,discount_paisa,total_paisa,status,coupon_code,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?, ?,?)`)
+    .bind(user.id, name, phone, address, data.delivery_zone, "cod",
+      quoteBody.subtotal_paisa, quoteBody.shipping_paisa, quoteBody.discount_paisa,
+      quoteBody.total_paisa, "placed", quoteBody.coupon_code,
+      new Date().toISOString())
+    .run();
+  const orderId = (orderResult as D1Result).meta?.last_row_id;
+  if (!orderId) return jsonResponse(request, 409, { error: "Order could not be placed" });
+  const statements: D1PreparedStatement[] = [];
+  for (const item of quoteBody.items) {
+    statements.push(
+      db.prepare(`INSERT INTO staging_order_items
+        (order_id,product_id,store_id,product_name,variant_id,variant_label,quantity,
+         unit_price_paisa,line_total_paisa,status)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`)
+        .bind(orderId, item.id, item.store_id, item.name, item.variant_id,
+          item.variant_label, item.quantity, item.unit_price_paisa,
+          item.line_total_paisa, "placed"),
+      db.prepare(item.variant_id
+        ? "UPDATE catalog_variants SET stock=stock-? WHERE id=? AND stock>=?"
+        : "UPDATE catalog_products SET stock=stock-? WHERE id=? AND stock>=?")
+        .bind(item.quantity, item.variant_id ?? item.id, item.quantity),
+    );
+  }
+  statements.push(
+    db.prepare(`INSERT INTO staging_order_request_keys
+      (customer_id,request_key,order_id,payload_hash,created_at)
+      VALUES(?,?,?,?,?)`)
+      .bind(user.id, requestKey, orderId, payloadHash, new Date().toISOString()),
+  );
+  await db.batch(statements);
+  return jsonResponse(request, 201, {
+    message: "COD order placed",
+    order_id: orderId,
+    subtotal_paisa: quoteBody.subtotal_paisa,
+    shipping_paisa: quoteBody.shipping_paisa,
+    discount_paisa: quoteBody.discount_paisa,
+    total_paisa: quoteBody.total_paisa,
+  });
+}
+
 const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    const stagingMutationRoutes = new Set([
+      "/api/staging/login",
+      "/api/staging/logout",
+      "/api/customer/cart",
+      "/api/cart/quote",
+      "/api/orders/place",
+    ]);
     const isHomepage = url.pathname === "/" || url.pathname === "/index.html";
     const isInfoPage = url.pathname === "/info.html";
     const isSupportCenter = url.pathname === "/service-center.html";
@@ -2332,11 +2705,15 @@ const worker = {
     const isCatalogPage =
       url.pathname === "/products.html" || url.pathname === "/category.html";
     const isStorefrontPage = url.pathname === "/store.html";
-    if (request.method !== "GET" && request.method !== "HEAD") {
+    if (
+      request.method !== "GET" &&
+      request.method !== "HEAD" &&
+      !stagingMutationRoutes.has(url.pathname)
+    ) {
       return new Response("Method Not Allowed", {
         status: 405,
         headers: {
-          Allow: "GET, HEAD",
+          Allow: "GET, HEAD, POST",
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
         },
@@ -2347,23 +2724,107 @@ const worker = {
       return jsonResponse(request, 200, { status: "ok" });
     }
 
+    if (url.pathname === "/api/staging/login") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingLogin(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging login failed", error);
+        return jsonResponse(request, 503, { error: "Staging login temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/staging/logout") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingLogout(request, env.CATALOG);
+      } catch (error) {
+        console.error("Staging logout failed", error);
+        return jsonResponse(request, 503, { error: "Staging logout temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/customer/cart") {
+      try {
+        if (request.method !== "GET" && request.method !== "POST") {
+          return jsonResponse(request, 405, { error: "Use GET or POST" });
+        }
+        return await stagingCart(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        console.error("Staging cart failed", error);
+        return jsonResponse(request, 503, { error: "Staging cart temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/cart/quote") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingQuote(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        if (error instanceof RangeError) return jsonResponse(request, 409, { error: error.message });
+        console.error("Staging quote failed", error);
+        return jsonResponse(request, 503, { error: "Staging quote temporarily unavailable" });
+      }
+    }
+
+    if (url.pathname === "/api/orders/place") {
+      if (request.method !== "POST") return jsonResponse(request, 405, { error: "Use POST" });
+      try {
+        return await stagingPlaceOrder(request, env.CATALOG);
+      } catch (error) {
+        if (error instanceof TypeError) return jsonResponse(request, 400, { error: error.message });
+        if (error instanceof RangeError) return jsonResponse(request, 409, { error: error.message });
+        console.error("Staging order placement failed", error);
+        return jsonResponse(request, 503, { error: "Order could not be placed" });
+      }
+    }
+
+    if (url.pathname === "/api/orders/history") {
+      const user = await stagingUser(request, env.CATALOG);
+      if (!user) return jsonResponse(request, 401, { error: "Sign in required" });
+      if (user.role !== "customer" && user.role !== "seller" && user.role !== "admin") {
+        return jsonResponse(request, 403, { error: "Insufficient role" });
+      }
+      if (url.search) return jsonResponse(request, 400, { error: "Unknown order history filter" });
+      const result = await env.CATALOG.prepare(`SELECT o.id,o.customer_id,o.customer_name,o.phone,
+        o.delivery_address,o.delivery_zone,o.payment_method,o.subtotal_paisa,o.shipping_paisa,
+        o.discount_paisa,o.total_paisa,o.status,o.coupon_code,o.created_at
+        FROM staging_orders o
+        WHERE o.customer_id=? ORDER BY o.id DESC LIMIT 100`)
+        .bind(user.role === "customer" ? user.id : -1)
+        .all();
+      return jsonResponse(request, 200, { orders: result.results });
+    }
+
     if (url.pathname === "/api/staging/status") {
       validateSearchParams(url.searchParams, new Set(), "Unknown staging status filter");
-      const migration = await env.CATALOG
+      const migration10 = await env.CATALOG
         .prepare(
           "SELECT version FROM staging_migrations WHERE version = ?",
         )
         .bind("0010_staging_transaction_projection")
         .first<{ version: string }>();
+      const migration11 = await env.CATALOG
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name='staging_credentials'",
+        )
+        .first<{ name: string }>();
+      const complete = Boolean(
+        migration10?.version === "0010_staging_transaction_projection" &&
+        migration11?.name === "staging_credentials",
+      );
       return jsonResponse(request, 200, {
-        migration_complete: migration?.version === "0010_staging_transaction_projection",
+        migration_complete: complete,
         production_cutover: false,
         live_d1: false,
         live_r2: false,
         live_dns: false,
-        write_routes: "disabled",
-        completed: ["catalog", "identity_schema", "cart_schema", "financial_schema", "private_media_schema"],
-        unavailable: ["credential_port", "checkout_write", "live_import", "production_deploy"],
+        write_routes: "staging_only",
+        completed: ["catalog", "identity", "cart", "checkout", "financial_schema", "private_media_schema"],
+        unavailable: ["live_import", "live_checkout", "production_deploy"],
       });
     }
 
@@ -2377,6 +2838,7 @@ const worker = {
       url.pathname !== "/api/business/storefront" &&
       url.pathname !== "/api/reviews" &&
       url.pathname !== "/api/staging/status" &&
+      url.pathname !== "/api/orders/history" &&
       !isSitemap &&
       !isRobots &&
       !isInfoPage &&

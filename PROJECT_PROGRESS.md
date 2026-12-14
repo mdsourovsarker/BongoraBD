@@ -1,6 +1,48 @@
-# Bongora Project Progress
+# BongoraBD Project Progress
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
+
+## ব্র্যান্ড নাম পরিবর্তন — COMPLETED — 2026-12-13
+
+- Marketplace, chatbot, customer-facing text, SEO metadata, translated content,
+  user documentation and matching tests now use **BongoraBD**.
+- Existing technical identifiers and formats remain unchanged where renaming
+  could break compatibility or access to existing data: environment-variable
+  names, cookies/storage keys, cache keys, CSS selectors, encryption envelope,
+  database and deployment paths, repository URL, and backup format.
+
+## এখনকার অগ্রগতি
+
+- **Cloudflare staging migration:** read-only catalog এবং staging foundation
+  কার্যত সম্পন্ন। Identity/session, cart/order এবং finance/private-media
+  D1 projection schema যোগ হয়েছে, তবে live credentials, credential port ও
+  checkout write implementation সম্পন্ন হয়নি।
+- **Frontend gate:** সম্পন্ন।
+- **Backend/API staging:** read-only catalog, storefront, review, facets,
+  product SEO metadata ও allowlisted public media route তৈরি ও পরীক্ষিত।
+- **Transaction projection:** 0010 migration-এ users, sessions, reauth, carts,
+  COD orders, request keys, financial entries, payouts, approvals এবং private
+  media metadata schema যোগ হয়েছে।
+- **Staging transaction code:** 0011 migration-এ credentials/coupon schema এবং
+  staging login, cookie session, cart, quote, COD checkout ও idempotent order
+  routes যোগ হয়েছে। Checkout write routes staging-only এবং live providers/data
+  ব্যবহার করে না।
+- **এখনো বাকি:** অনুমোদিত staging data import/তুলনা, live D1/R2 credential
+  rehearsal, rollback rehearsal এবং production cutover।
+- **Live অবস্থা:** কোনো production deploy, DNS পরিবর্তন বা data import করা হয়নি।
+
+### Staging transaction projection — 2026-12-14
+
+- Added `cloudflare/migrations/0010_staging_transaction_projection.sql`.
+- The projection covers users/account state, sessions/reauth, carts, COD
+  orders/request keys, financial ledgers, payouts/approvals and private-media
+  metadata. Password hashes and private media objects are not exported.
+- Added `/api/staging/status`; write routes are staging-only.
+- `npm.cmd test` passed 25/25 tests.
+- `npm.cmd run typecheck` passed.
+- `npx.cmd wrangler deploy --dry-run` bundled successfully without upload.
+- Live D1/R2, DNS, credentialed runtime, disposable source-data import and
+  production rehearsal remain unperformed.
 
 ## Cloudflare migration approved — IN PROGRESS — 2026-12-12
 
@@ -18,14 +60,140 @@ Last updated: 2026-12-12
   deployment actions.
 - No database records, live Cloudflare configuration, DNS, source architecture,
   package versions or production deployment were changed during the audit.
-- **Phase 1 frontend/UI/UX remains IN PROGRESS** until the fresh dashboard and
-  whole-site acceptance gate is verified.
-- **Phase 2 backend, database and API migration remains BLOCKED** until Phase 1
-  frontend completion is recorded.
-- Next implementation priority: complete and verify the frontend Phase 1 work;
-  then begin staged Cloudflare read-only architecture and route mapping.
+- **Phase 1 frontend/UI/UX is COMPLETED for migration entry**, with focused
+  dashboard, homepage, theme, SEO, navigation and experience browser evidence
+  recorded below.
+- **Phase 2 backend/database/API migration is IN PROGRESS** in the isolated
+  `cloudflare/` staging package; production and data cutover remain unauthorized.
+- Next implementation priority: map the remaining public static frontend assets
+  and prepare a safe local staging-data comparison; do not create live R2
+  resources or import production data.
 - No public deployment, paid service activation or live-domain cutover is
   authorized by this approval.
+
+### Cloudflare Worker catalog scaffold — IN PROGRESS — 2026-12-12
+
+- Added an isolated `cloudflare/` package with Wrangler, TypeScript, a
+  local-only D1 catalog schema and no production credentials.
+- Added read-only `GET`/`HEAD /api/products`, `/api/product?id=...`, and
+  liveness-only `/healthz`; added visible category reads and bounded catalog
+  search by text, category tree, paisa price, brand, variant, stock, sorting
+  and pagination. Added active seller storefront, public review reads and
+  bounded brand/colour/size facets from active public records. Writes and
+  unknown routes are rejected.
+- Catalog reads expose only approved products from active stores, return active
+  product image/variant details, and retain the existing marketplace response
+  fields and 1,000-item maximum.
+- Added a read-only public-catalog exporter and ID-based SQL preparation tool;
+  neither has been run against the local catalog nor applied to D1.
+- No write API, secret, production binding, DNS route or deploy was added.
+- Cloudflare published Free-plan limits checked against official docs on
+  2026-12-12 are recorded in `CLOUDFLARE_MIGRATION_PLAN.md`; no account-specific
+  usage was inspected.
+- `npm.cmd test` passed all 16 Worker tests after the current catalog,
+  storefront, public-review and migration changes, using the actual TypeScript
+  handler, actual SQL migrations and an isolated in-memory SQLite database.
+- `python -B -m unittest discover -s cloudflare\tests -p test_catalog_tools.py`
+  passed all 4 export/import-preparation tests, including public-record/media
+  filtering, SQL escaping, repeatable ID-based upserts and safe media copying.
+- `npm.cmd run typecheck` passed with the bounded-memory TypeScript check.
+- `0006_public_catalog_facet_indexes.sql` adds bounded-query indexes for public
+  brand, colour and size facet lookups; the Worker test harness applies it.
+- `0007_product_seo_and_slug_history.sql` adds safe projections for product SEO
+  overrides and legacy slugs. The read-only metadata API builds canonical paths
+  (including Unicode fallback slugs), Open Graph fields and Product JSON-LD.
+- Canonical `/p/{id}/{slug}` paths now render a small read-only HTML product
+  page; recognized historical slugs return 301 redirects. Tests cover SEO tags,
+  variants, query allowlisting, redirects, HTML escaping and HEAD responses.
+- Added a public-media manifest migration and `/uploads/{name}` read route. It
+  validates strict generated filenames, consults the D1 allowlist, and checks
+  that the object is still referenced by an approved product, active store, or
+  visible category before reading optional R2. Private or stale media is hidden;
+  no R2 bucket or live account resource has been created.
+- Catalog export now includes validated public media references; a separate
+  helper copies only those files to a new local directory without overwrite.
+  Tests cover manifest filtering, filename rejection and safe local copying.
+- Product images appear in the read-only page only when the optional public R2
+  binding is configured. The R2 route returns 503 when not configured and
+  checks the allowlist/current ownership before accessing the bucket.
+  Purchases, R2 upload, private media, and full legacy frontend parity remain
+  unavailable.
+- Added server-rendered `/products.html`, `/category.html` and `/store.html`
+  pages with responsive product cards, search/price/category/facet/stock/sort
+  filters, pagination, canonical/robots metadata and accessible GET forms.
+  Store pages show public seller reviews and exclude suspended stores.
+- Added Bengali server-rendered `/` and `/index.html` homepage routes with
+  category discovery, approved-product cards, GET search navigation, responsive
+  layout and public SEO metadata. Product imagery remains hidden unless the
+  optional public R2 binding is configured.
+- Added `/robots.txt`, `/sitemap.xml`, `/sitemap-pages.xml` and bounded
+  `/sitemap-products.xml?page=...` responses; sitemap URLs include only visible
+  categories and approved products in active stores. Large product catalogs are
+  split into 1,000-URL pages.
+- Added read-only `/info.html?topic=...` rendering using the existing
+  `backend/info-content.json` source for English, Bengali, Hindi and Arabic;
+  Arabic pages use RTL and FAQ pages expose FAQ structured data. These public
+  information topics are now included in the XML sitemap.
+- Added branded HTML `404` handling for unknown browser routes while preserving
+  JSON 404 responses for unknown API routes and plain 404 responses for assets.
+  Browser 404s are marked `noindex,nofollow` and support `HEAD` without a body.
+- Added `/service-center.html` so existing Help & Support links resolve to
+  self-help topics instead of 404. The page clearly states the private inbox and
+  message submission are unavailable; it collects/sends no messages.
+- Added the public `/journal.html` index and canonical article pages with known
+  historical-slug redirects. Article body text is HTML-escaped and the index,
+  article, and JSON-LD output use published records only.
+- Added migration `0009_public_journal.sql` and extended the read-only exporter
+  and SQL preparation tool to include published articles and their historical
+  slugs; hidden articles are not exported. The importer does not delete stale
+  article rows, so use a fresh disposable local D1 database for imports.
+- Added paginated `/sitemap-journal.xml?page=...` documents and sitemap-index
+  entries, with up to 1,000 public article URLs per document.
+- After the journal addition, `npm.cmd test` passed all 23 Worker tests;
+  `npm.cmd run typecheck` passed;
+  `python -B -m unittest discover -s cloudflare\\tests -p test_catalog_tools.py`
+  passed all 4 exporter/converter tests; `wrangler deploy --dry-run` bundled
+  successfully without uploading. The D1 projection remains empty and source
+  data comparison/import is blocked until an intended populated dataset exists.
+- Read-only local catalog inspection found 41 categories but 0 stores, 0
+  products, 0 reviews and 0 public-media references (the source database also
+  has 0 product/store rows). Catalog comparison/import is therefore blocked
+  until an intended populated source dataset is available; no export file or
+  D1 import was created.
+- Filtered, sorted and paginated listing/store URLs are marked `noindex,follow`
+  while canonical links remain on the base public route.
+- `npm.cmd test` passed all 22 Worker tests, including homepage, localized
+  information-page behavior, robots/sitemap output and pagination, listing/store
+  SEO directives, missing media binding, and HEAD response behavior.
+- `wrangler deploy --dry-run` bundled the Worker successfully (135.19 KiB,
+  28.79 KiB gzip) and exited before upload; this only validates bundling, not a
+  Cloudflare runtime or live deployment.
+- `git diff --check` passed; only existing LF/CRLF normalization warnings were
+  emitted for unrelated modified files.
+- The latest TypeScript check could not complete because Node.js exhausted its
+  heap during startup (`FATAL ERROR: NewSpace::EnsureCurrentCapacity Allocation
+  failed`); no TypeScript diagnostics were emitted.
+- `npm.cmd test` passed all 16 Worker tests after adding listing and store HTML
+  routes, including the final catalogue filter change.
+- TypeScript typecheck passed after the listing/storefront implementation; a
+  subsequent repeat was blocked by Node heap exhaustion in the shared Windows
+  environment. Since the passing check, only the listing-query helper signature
+  and `noindex` condition were simplified; latest Worker tests still pass.
+- The 4 Python catalog/media export tests passed earlier in this task; exporter
+  code did not change in the later page-only slice. A final rerun was blocked by
+  PowerShell CLR paging errors.
+- `git diff --check` passed; Git emitted only existing LF/CRLF normalization
+  warnings for unrelated modified files.
+- Cloudflare's local `workerd` runtime could not start on this Windows host:
+  attempts failed with an access violation/stack overflow and WebAssembly
+  memory exhaustion. The substitute test suite does not certify `workerd`.
+- No local product/customer data was imported; D1 contains a fresh catalog
+  projection only.
+- The test suite verifies local SQLite SQL behavior but does not certify the
+  Cloudflare `workerd` runtime, which still fails to start on this Windows host.
+- No local media was copied, no R2 object uploaded, and no catalog data imported.
+- No local catalog export was run, no data was imported into D1, and no
+  production resource, DNS route or deployment was changed.
 
 ### Phase 1 migration gate verification — COMPLETED — 2026-12-12
 
@@ -65,7 +233,7 @@ Last updated: 2026-12-12
 
 ## One-click Windows local launcher — COMPLETED — 2026-12-10
 
-- Updated `Start_Bongora.bat` to reuse an already-running Bongora server,
+- Updated `Start_Bongora.bat` to reuse an already-running BongoraBD server,
   start the marketplace and integrated chatbot when needed, wait for the
   marketplace health endpoint, and open the homepage in the default browser.
   Set the chatbot API URL before starting the marketplace so the homepage
@@ -327,7 +495,7 @@ unapproved overview visual.
   reference: a compact side navigation and top bar; a clear KPI area; category
   distribution and time-series chart panels; a prominent recent-orders table;
   and lower ranked-product and finance/earnings summaries. Adapt the layout to
-  Bongora's features and brand; do not copy the reference product's name,
+  BongoraBD's features and brand; do not copy the reference product's name,
   branding, sample values, or unrelated modules.
 - Provide both premium dark (near-black/navy) and light themes, switchable by
   the user. Theme choice must work across the **whole website**, including
@@ -566,7 +734,7 @@ staff/permissions; and verification documents.
 
 - Implemented the unified customer-facing support flow and marketplace handoff:
   product/order-item requests route to the owning seller, general requests to
-  Bongora support, and human replies continue in the same widget. Existing
+  BongoraBD support, and human replies continue in the same widget. Existing
   recipient-level access checks remain in force; AI and marketplace databases
   were not merged.
 - Added server-generated stable seller/product codes with additive backfill,
@@ -944,7 +1112,7 @@ staff/permissions; and verification documents.
 
 - Phase 1 remains **IN PROGRESS**; frontend acceptance is still pending, and
   Phase 2 backend/business work remains **HOLD**.
-- Updated the homepage hero with a Bongora monogram and a more distinctive
+- Updated the homepage hero with a BongoraBD monogram and a more distinctive
   forest/ivory visual treatment. The homepage UI suite passed at 320, 390, 768,
   and 1440 pixels.
 - Extended server-rendered Open Graph and Twitter metadata for public homepage,
@@ -990,7 +1158,7 @@ staff/permissions; and verification documents.
   VS Code browser refresh actions were interrupted by active user input; do not
   treat the earlier narrow-screen screenshot as sign-off for the new CSS.
 - Current development server: `http://127.0.0.1:5500/`.
-- Owner's project goal: complete the existing Bongora application end-to-end
+- Owner's project goal: complete the existing BongoraBD application end-to-end
   while keeping it private. The owner reports that the two instruction files
   were pushed to the provided GitHub repository after manual authentication;
   that remote push and repository visibility have not been independently
@@ -1004,7 +1172,7 @@ staff/permissions; and verification documents.
 
 ## Project overview
 
-Bongora is an existing local-first marketplace application, currently at
+BongoraBD is an existing local-first marketplace application, currently at
 version 0.22.0. This workspace is the established application and its existing
 SQLite data; it is not a new-project scaffold. Preserve the database, uploads,
 private files, setup key, environment, and separate encryption keys.

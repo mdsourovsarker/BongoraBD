@@ -9,6 +9,35 @@
 - Live DNS or Cloudflare account changes: NOT AUTHORIZED
 - Database mutation: NOT AUTHORIZED
 
+## Published Free-Plan Limits Checked 2026-12-12
+
+These are Cloudflare's published plan limits, not a check of the owner's
+account, current usage, or future price changes:
+
+| Service | Published Free allowance relevant to this plan |
+|---|---|
+| Workers | 100,000 requests/day; 10 ms CPU/request; 128 MB memory; 50 subrequests/request |
+| D1 | 5 million rows read/day; 100,000 rows written/day; 5 GB total account storage; 500 MB/database; 10 databases |
+| R2 Standard | 10 GB-month storage; 1 million Class A and 10 million Class B operations/month; egress free |
+| Workers KV | 100,000 reads/day; 1,000 writes, deletes and list operations/day; 1 GB stored |
+
+Important impact:
+
+- D1 Free storage is capped at 500 MB per database and 5 GB for the account.
+- D1 queries stop after daily read/write limits are reached; this is a service
+  availability concern for order and account data, not just a performance limit.
+- R2's Free tier applies to Standard storage; external services such as email,
+  SMS, courier and payment providers can charge separately.
+- Workers Free CPU is 10 ms per invocation; SSR and image processing should
+  not be assumed to fit without measurement.
+
+Sources: [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/),
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+[D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/),
+[D1 limits](https://developers.cloudflare.com/d1/platform/limits/),
+[R2 pricing](https://developers.cloudflare.com/r2/pricing/), and
+[KV pricing](https://developers.cloudflare.com/kv/platform/pricing/).
+
 ## Baseline
 
 The existing Python application remains the behavior and data reference.
@@ -120,8 +149,48 @@ Stop and report rather than continue if:
 - Cloudflare live quotas or credentials are unknown;
 - a live DNS, database or deployment command would be required.
 
-## Initial Implementation Boundary
+## Implemented local foundation
 
-The next implementation step is tooling and scaffolding for local/staging-only
-validation. It must not contain secrets, create live resources or modify runtime
-database files.
+The `cloudflare/` folder now contains a separate Worker package, Wrangler
+configuration with `workers_dev` disabled, D1 catalog projection migrations,
+and read-only `/api/products`, `/api/product`, `/api/categories`,
+`/api/catalog/facets`, `/api/catalog/search`, `/api/business/storefront`,
+`/api/product/metadata`, `/api/reviews`, `/p/{id}/{slug}` and `/healthz`
+handlers. `/products.html`, `/category.html` and `/store.html?id=...` provide
+read-only SSR listing, category and seller-store pages with responsive
+GET-based filters; `/` and `/index.html` render the Bengali public homepage
+from visible categories and approved products. `/robots.txt` and bounded,
+public-only XML sitemaps expose canonical category and approved product URLs.
+The public journal index and article pages preserve known historical-slug
+redirects; journal records and slug history are exported only for published
+articles, and their sitemap is paginated at 1,000 URLs per document.
+`/info.html?topic=...` renders the existing localized help and policy content.
+`/service-center.html` provides public self-help links and states that private
+inboxes/message submission are not enabled in the catalog-only preview.
+Unknown browser paths render a branded, `noindex,nofollow` 404; API and asset
+paths keep their non-browser 404 behavior.
+The product metadata read returns canonical paths, SEO
+overrides/templates, Open Graph fields and Product JSON-LD for approved
+products. Canonical product paths render a read-only HTML page; known historical
+slugs redirect with 301. Public media delivery uses a D1 manifest allowlist and
+an optional R2 binding, revalidating current product/store/category visibility
+for every object name. The exporter lists only validated public media references
+and a separate helper can copy only those names to a local folder; no upload or
+local media copy has been run. Product purchases remain disabled. Local-only
+export and SQL preparation preserve current/old slugs and public SEO fields, but
+no import has been run. There is no production binding, secret, route mapping or
+deployment.
+
+Migration `0010_staging_transaction_projection.sql` adds disposable D1
+projections for account state, sessions and reauthentication, customer carts,
+COD order items and request keys, financial entries, payouts and approvals, and
+private-media metadata. `/api/staging/status` reports the local staging state
+without exposing credentials or live-cutover information. Checkout and mutation
+routes are implemented only behind staging credentials and remain unavailable
+for live checkout, live providers or production data.
+
+The endpoint tests execute the real handler and migration against Node's
+in-memory SQLite engine. This validates SQL and response behavior locally, but
+is not a substitute for Cloudflare's `workerd` runtime or an account-level D1
+test. The `workerd` test runtime failed to initialize in this Windows host due
+to a runtime access violation and memory exhaustion.
