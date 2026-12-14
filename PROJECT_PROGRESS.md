@@ -52,12 +52,15 @@ Last updated: 2026-12-14
 - Local commits `ed88890`, `28f4e09` and `78c31ed` contain the reviewed
   migration package, staging checks and privacy-safe catalog import work.
 - Changed `origin` to the owner-provided public repository
-  `mdsourovsarker/BongoraBD`. Read access works, but GitHub reports no push
-  permission for the active integration and Git push requires authentication.
-  The remote `main` has a separate initial commit with no common ancestor to
-  local `main`; no force push was attempted and no remote ref was changed.
-- The validation workflow has not run on GitHub because no commit has reached
-  the remote. Production auto-deployment remains disabled.
+  `mdsourovsarker/BongoraBD`. After GitHub authentication, pushed the local
+  migration history to `origin/cloudflare-migration`; remote SHA matches local
+  commit `9b22c39`.
+- The existing remote `main` initial commit is untouched. Its history has no
+  common ancestor with local `main`, so migration code remains on the new
+  branch; no force push or PR merge was performed.
+- GitHub Actions validation has not run: the workflow is scoped to `main`
+  pushes and pull requests targeting `main`. Production auto-deployment remains
+  disabled.
 - Production auto-deployment remains gated on parity, data migration, rollback
   rehearsal and explicit production readiness. No live service was changed.
 
