@@ -41,6 +41,13 @@ was just installed. Local migrations and `wrangler dev --local` were verified
 after that restart; the remote staging schema is migrated, but no production
 data or deployment has been tested.
 
+## GitHub validation
+
+The `.github/workflows/cloudflare-checks.yml` workflow runs tests, typecheck and
+a Wrangler dry-run for pushes and pull requests to `main`. It does not deploy a
+Worker or change DNS. Production auto-deployment remains disabled until parity,
+data migration and release-readiness gates pass.
+
 ## Implemented endpoints
 
 - Worker Static Assets serves customer sign-in/signup, cart, orders, profile,

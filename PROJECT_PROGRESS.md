@@ -45,6 +45,17 @@ Last updated: 2026-12-14
   gzip), and `git diff --check` passed. No Worker deployment or data import
   was performed.
 
+## Cloudflare GitHub checks — IMPLEMENTED — 2026-12-14
+
+- Added a GitHub Actions workflow for Node 24 tests, typecheck and Wrangler
+  dry-run on pushes/pull requests to `main`. It does not deploy or change DNS.
+- Commit `ed88890` contains the reviewed Cloudflare migration package and
+  staging seller-access changes. Push was blocked: GitHub requested
+  authentication and reported the configured `origin` repository as not found;
+  repository access/visibility could not be verified in this session.
+- Production auto-deployment remains gated on parity, data migration, rollback
+  rehearsal and explicit production readiness. No live service was changed.
+
 ## Cloudflare staging checkout reliability — COMPLETED — 2026-12-14
 
 - Added migration `0012_atomic_staging_checkout.sql` with a transactional order

@@ -281,3 +281,8 @@ is now available after the VC++ x64 runtime installation and restart; local
 D1 migrations, signup/seller registration routes and static page handling have
 been verified. The remote staging schema is migrated, but no production data or
 deployment has been tested.
+
+The GitHub Actions validation workflow runs tests, typecheck and Wrangler
+dry-run on pushes and pull requests to `main`; it does not deploy or change DNS.
+Production auto-deployment must wait for workflow parity, privacy-reviewed data
+import, rollback rehearsal and explicit production cutover readiness.
