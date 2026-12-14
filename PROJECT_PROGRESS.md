@@ -49,10 +49,15 @@ Last updated: 2026-12-14
 
 - Added a GitHub Actions workflow for Node 24 tests, typecheck and Wrangler
   dry-run on pushes/pull requests to `main`. It does not deploy or change DNS.
-- Commit `ed88890` contains the reviewed Cloudflare migration package and
-  staging seller-access changes. Push was blocked: GitHub requested
-  authentication and reported the configured `origin` repository as not found;
-  repository access/visibility could not be verified in this session.
+- Local commits `ed88890`, `28f4e09` and `78c31ed` contain the reviewed
+  migration package, staging checks and privacy-safe catalog import work.
+- Changed `origin` to the owner-provided public repository
+  `mdsourovsarker/BongoraBD`. Read access works, but GitHub reports no push
+  permission for the active integration and Git push requires authentication.
+  The remote `main` has a separate initial commit with no common ancestor to
+  local `main`; no force push was attempted and no remote ref was changed.
+- The validation workflow has not run on GitHub because no commit has reached
+  the remote. Production auto-deployment remains disabled.
 - Production auto-deployment remains gated on parity, data migration, rollback
   rehearsal and explicit production readiness. No live service was changed.
 
