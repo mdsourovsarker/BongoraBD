@@ -51,9 +51,9 @@ def main() -> int:
     try:
         python = setup()
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
-        print(f"Bongora setup failed: {error}", file=sys.stderr)
+        print(f"BongoraBD setup failed: {error}", file=sys.stderr)
         return 1
-    print(f"Bongora local Python environment is ready: {python}")
+    print(f"BongoraBD local Python environment is ready: {python}")
     print("Existing database, uploads, private files and environment were not changed.")
     return 0
 

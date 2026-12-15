@@ -18,7 +18,7 @@
       );
       if (rev !== revision) return;
       document.querySelector("#store-name").textContent = d.store.name;
-      document.title = d.store.name + " | Bongora";
+      document.title = d.store.name + " | BongoraBD";
       document.querySelector("#store-about").textContent = d.store.about;
       document.querySelector("#store-code").textContent =
         "Seller code: " + (d.store.seller_code || "Not assigned");

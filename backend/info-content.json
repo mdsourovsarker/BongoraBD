@@ -2,7 +2,7 @@
   "about": {
     "key": "about",
     "en": [
-      "Bongora is a Bangladesh-focused multi-vendor marketplace bringing customers and independent sellers together. Our aim is to make it easy to discover products and manage orders in one place.",
+      "BongoraBD is a Bangladesh-focused multi-vendor marketplace bringing customers and independent sellers together. Our aim is to make it easy to discover products and manage orders in one place.",
       "Explore available products, choose the variant that suits you, and manage your orders through your account. For help, visit the Support Center.",
       "Website owner: Md Sourov Sarker.",
       "Website developer: Md Sourov Sarker.",
@@ -10,7 +10,7 @@
       "Location: Gaibandha, Rangpur, Bangladesh."
     ],
     "bn": [
-      "Bongora বাংলাদেশভিত্তিক একটি মাল্টিভেন্ডর মার্কেটপ্লেস, যেখানে গ্রাহক ও স্বাধীন বিক্রেতারা এক জায়গায় যুক্ত হন। এক জায়গা থেকে পণ্য খুঁজে পাওয়া ও অর্ডার পরিচালনা সহজ করাই আমাদের লক্ষ্য।",
+      "BongoraBD বাংলাদেশভিত্তিক একটি মাল্টিভেন্ডর মার্কেটপ্লেস, যেখানে গ্রাহক ও স্বাধীন বিক্রেতারা এক জায়গায় যুক্ত হন। এক জায়গা থেকে পণ্য খুঁজে পাওয়া ও অর্ডার পরিচালনা সহজ করাই আমাদের লক্ষ্য।",
       "পণ্য দেখুন, পছন্দের ভ্যারিয়েন্ট বেছে নিন এবং আপনার অ্যাকাউন্ট থেকে অর্ডার পরিচালনা করুন। সহায়তার জন্য Support Center-এ যোগাযোগ করুন।",
       "ওয়েবসাইটের মালিক: Md Sourov Sarker।",
       "ওয়েবসাইট ডেভেলপার: Md Sourov Sarker।",
@@ -18,7 +18,7 @@
       "অবস্থান: Gaibandha, Rangpur, Bangladesh।"
     ],
     "hi": [
-      "Bongora बांग्लादेश-केंद्रित एक मल्टी-वेंडर मार्केटप्लेस है, जो ग्राहकों और स्वतंत्र विक्रेताओं को एक जगह जोड़ता है। हमारा उद्देश्य उत्पाद ढूँढना और ऑर्डर प्रबंधित करना आसान बनाना है।",
+      "BongoraBD बांग्लादेश-केंद्रित एक मल्टी-वेंडर मार्केटप्लेस है, जो ग्राहकों और स्वतंत्र विक्रेताओं को एक जगह जोड़ता है। हमारा उद्देश्य उत्पाद ढूँढना और ऑर्डर प्रबंधित करना आसान बनाना है।",
       "उपलब्ध उत्पाद देखें, पसंदीदा विकल्प चुनें और अपने खाते से ऑर्डर प्रबंधित करें। सहायता के लिए Support Center से संपर्क करें।",
       "वेबसाइट के मालिक: Md Sourov Sarker।",
       "वेबसाइट डेवलपर: Md Sourov Sarker।",
@@ -224,13 +224,13 @@
   "terms": {
     "key": "terms",
     "en": [
-      "Policy review notice: Bongora is currently a development release. Final commercial terms must be approved by the business owner before accepting public orders.",
+      "Policy review notice: BongoraBD is currently a development release. Final commercial terms must be approved by the business owner before accepting public orders.",
       "Prices, availability and shipping are checked on the server at checkout. Cash on Delivery is the only currently enabled payment method.",
       "Seller activation and product publication require administrative approval. Support and order records remain subject to account ownership and access controls.",
       "Do not submit misleading product information or use another person’s private data. Contact support about order or seller disputes."
     ],
     "bn": [
-      "নীতিমালা পর্যালোচনা: Bongora বর্তমানে development release। public order নেওয়ার আগে মালিকের অনুমোদিত বাণিজ্যিক শর্ত প্রয়োজন।",
+      "নীতিমালা পর্যালোচনা: BongoraBD বর্তমানে development release। public order নেওয়ার আগে মালিকের অনুমোদিত বাণিজ্যিক শর্ত প্রয়োজন।",
       "Checkout-এ মূল্য, stock ও shipping server যাচাই করে। বর্তমানে শুধু Cash on Delivery চালু আছে।",
       "Seller activation ও product publication-এ admin approval লাগে। সাপোর্ট ও অর্ডারের তথ্য account ownership ও permission দ্বারা সুরক্ষিত।",
       "ভুল পণ্যের তথ্য বা অন্যের ব্যক্তিগত তথ্য ব্যবহার করবেন না। অর্ডার বা বিক্রেতা নিয়ে অভিযোগে সাপোর্টে যোগাযোগ করুন।"

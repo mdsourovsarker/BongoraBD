@@ -217,7 +217,7 @@ def inbox(h, db, user):
                 **dict(c),
                 "channel": "chat",
                 "subject": (
-                    "Bongora Support"
+                    "BongoraBD Support"
                     if c["kind"] == "support"
                     else (
                         c["store_name"]

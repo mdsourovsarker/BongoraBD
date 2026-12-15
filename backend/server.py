@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bongora development API. Production acceptance is separate."""
+"""BongoraBD development API. Production acceptance is separate."""
 
 import argparse
 import base64
@@ -39,6 +39,8 @@ FRONTEND = ROOT / "frontend"
 IMAGES = ROOT / "backend" / "uploads"
 CHATBOT_WIDGET = ROOT / "chatbot" / "frontend" / "widget.js"
 PUBLIC_MEDIA_QUOTA_BYTES = 5 * 1024**3
+LOCAL_STORAGE_UPLOAD_SUSPEND_BYTES = 4 * 1024**3
+LOCAL_STORAGE_FREE_SPACE_RESERVE_BYTES = 512 * 1024**2
 DB = ROOT / "backend" / "bongora.sqlite3"
 COOKIE_NAME = "bongora_session"
 SETUP_KEY_FILE = ROOT / "backend" / "admin_setup_key.txt"
@@ -95,9 +97,9 @@ def page_assets(route):
             config = json.dumps(
                 {
                     "apiUrl": chatbot_api_url,
-                    "brandName": "Bongora",
+                    "brandName": "BongoraBD",
                     "primaryColor": "#087e70",
-                    "welcomeMessage": "Bongora-তে স্বাগতম। কীভাবে সাহায্য করতে পারি?",
+                    "welcomeMessage": "BongoraBD-তে স্বাগতম। কীভাবে সাহায্য করতে পারি?",
                     "defaultRole": "support",
                 },
                 ensure_ascii=False,
@@ -609,6 +611,9 @@ def init_db():
         import private_files
 
         private_files.init_schema(db)
+        import storage_usage
+
+        storage_usage.init_schema(db)
         import marketing_local
 
         marketing_local.init_schema(db)
@@ -732,14 +737,14 @@ def category_card_html(c):
     )
 
 
-CUSTOMER_NAV = '<header class="b-nav"><div class="b-nav-main"><a class="b-logo" href="/" aria-label="Bongora home">bongora<span>.</span></a><form class="b-search" id="searchForm" action="/products.html" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="searchInput" name="q" type="search" placeholder="আপনার পছন্দের পণ্য খুঁজুন…" aria-label="Search products"><button type="submit">খুঁজুন</button></form><nav class="navright" aria-label="Account"><details class="language-picker"><summary aria-label="Change language"><span aria-hidden="true">◎</span> <span data-current-language>English</span> <span aria-hidden="true">⌄</span></summary><div class="language-menu"><button type="button" data-language="en">English</button><button type="button" data-language="bn">বাংলা</button><button type="button" data-language="hi">हिन्दी</button><button type="button" data-language="ar">العربية</button></div></details><a class="b-tool" href="/wishlist.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"/></svg><span>Wishlist</span></a><a class="b-tool" id="cartBtn" href="/cart.html" aria-label="Shopping cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14l1 14H4L5 7Z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg><span>Cart</span><span id="cartCount" class="badge" data-cart-count>0</span></a><details class="b-account"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Account</span><span class="b-chevron" aria-hidden="true">⌄</span></summary><div class="b-account-menu"><p>Welcome to Bongora</p><a data-guest-nav href="/signin.html">Sign In</a><a data-guest-nav href="/signup.html">Create account</a><a data-guest-nav href="/admin-login.html">Admin Sign In</a><a data-customer-nav hidden href="/profile.html">My Profile</a><a data-customer-nav hidden href="/orders.html">My Orders</a><a href="/service-center.html">Support Center <span data-unread-count hidden></span></a><button data-signout hidden type="button">Sign Out</button></div></details></nav></div><div class="b-nav-border"><nav class="b-nav-links" aria-label="Marketplace"><a class="b-categories" href="/category.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>সব ক্যাটাগরি</span><span aria-hidden="true">⌄</span></a><a href="/">Home</a><a href="/products.html">All products</a><a class="b-flash" href="/#flash-sale"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-13h-8l1-7Z"/></svg>Flash Sale</a><a href="/orders.html" data-customer-nav hidden>My Orders</a><a href="/service-center.html">Help &amp; Support</a><a class="b-seller" href="/become-seller.html">Become a Seller <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></nav></div></header>'
+CUSTOMER_NAV = '<header class="b-nav"><div class="b-nav-main"><a class="b-logo" href="/" aria-label="BongoraBD home">bongorabd<span>.</span></a><form class="b-search" id="searchForm" action="/products.html" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="searchInput" name="q" type="search" placeholder="আপনার পছন্দের পণ্য খুঁজুন…" aria-label="Search products"><button type="submit">খুঁজুন</button></form><nav class="navright" aria-label="Account"><details class="language-picker"><summary aria-label="Change language"><span aria-hidden="true">◎</span> <span data-current-language>English</span> <span aria-hidden="true">⌄</span></summary><div class="language-menu"><button type="button" data-language="en">English</button><button type="button" data-language="bn">বাংলা</button><button type="button" data-language="hi">हिन्दी</button><button type="button" data-language="ar">العربية</button></div></details><a class="b-tool" href="/wishlist.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"/></svg><span>Wishlist</span></a><a class="b-tool" id="cartBtn" href="/cart.html" aria-label="Shopping cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14l1 14H4L5 7Z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg><span>Cart</span><span id="cartCount" class="badge" data-cart-count>0</span></a><details class="b-account"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Account</span><span class="b-chevron" aria-hidden="true">⌄</span></summary><div class="b-account-menu"><p>Welcome to BongoraBD</p><a data-guest-nav href="/signin.html">Sign In</a><a data-guest-nav href="/signup.html">Create account</a><a data-guest-nav href="/admin-login.html">Admin Sign In</a><a data-customer-nav hidden href="/profile.html">My Profile</a><a data-customer-nav hidden href="/orders.html">My Orders</a><a href="/service-center.html">Support Center <span data-unread-count hidden></span></a><button data-signout hidden type="button">Sign Out</button></div></details></nav></div><div class="b-nav-border"><nav class="b-nav-links" aria-label="Marketplace"><a class="b-categories" href="/category.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>সব ক্যাটাগরি</span><span aria-hidden="true">⌄</span></a><a href="/">Home</a><a href="/products.html">All products</a><a class="b-flash" href="/#flash-sale"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-13h-8l1-7Z"/></svg>Flash Sale</a><a href="/orders.html" data-customer-nav hidden>My Orders</a><a href="/service-center.html">Help &amp; Support</a><a class="b-seller" href="/become-seller.html">Become a Seller <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></nav></div></header>'
 CUSTOMER_NAV = CUSTOMER_NAV.replace(
     '<a data-guest-nav href="/admin-login.html">Admin Sign In</a>', ""
 )
 
 CUSTOMER_FOOTER = (
     '<footer class="site-footer"><div class="footer-grid">'
-    '<section><a class="b-logo" href="/">bongora<span>.</span></a>'
+    '<section><a class="b-logo" href="/">bongorabd<span>.</span></a>'
     '<p data-i18n="footerIntro">A marketplace for everyday discoveries.</p>'
     '<span class="footer-cod" data-i18n="cod">Cash on Delivery</span></section>'
     '<section><h3 data-i18n="customerCare">Customer Care</h3>'
@@ -749,9 +754,9 @@ CUSTOMER_FOOTER = (
     '<a href="/info.html?topic=shipping" data-i18n="shippingPolicy">Shipping Policy</a>'
     '<a href="/info.html?topic=returns" data-i18n="returns">Returns & Refunds</a>'
     '<a href="/orders.html" data-customer-nav hidden data-i18n="orders">My Orders</a></section>'
-    '<section><h3 data-i18n="about">About Bongora</h3>'
+    '<section><h3 data-i18n="about">About BongoraBD</h3>'
     '<a href="/journal.html">Journal &amp; guides</a>'
-    '<a href="/info.html?topic=about" data-i18n="about">About Bongora</a>'
+    '<a href="/info.html?topic=about" data-i18n="about">About BongoraBD</a>'
     '<a href="/info.html?topic=privacy" data-i18n="privacy">Privacy & Data</a>'
     '<a href="/info.html?topic=terms" data-i18n="terms">Terms & Policies</a>'
     '<a href="/become-seller.html" data-i18n="becomeSeller">Become a Seller</a></section>'
@@ -766,7 +771,7 @@ CUSTOMER_FOOTER = (
     '<h3 id="newsletter-preview-title" data-i18n="newsletterPreviewTitle">Newsletter preview</h3>'
     '<p data-i18n="newsletterPreviewDisclosure">Newsletter signup is currently in preview mode; no emails are collected, stored, or sent.</p>'
     '<p data-i18n="newsletterPreviewRetention">Retention period: 0 days (no data stored).</p>'
-    '</section><div class="footer-bottom"><span>© Bongora</span>'
+    '</section><div class="footer-bottom"><span>© BongoraBD</span>'
     '<span data-i18n="footerTrust">Discover thoughtfully. Shop with confidence.</span>'
     '</div></footer>'
 )
@@ -887,7 +892,7 @@ def decorate_page(page, route):
         page = re.sub(
             r"(<body\b[^>]*>)",
             lambda m: m[0]
-            + '<header class="utility-header"><a class="logo" href="/admin.html">Bongora.</a><nav aria-label="Administration"><a href="/admin.html">Dashboard</a><a href="/admin-support.html">Users</a><a href="/moderation.html">Reviews</a><a href="/admin-category-requests.html">Categories</a><a href="/finance.html">Finance</a><a href="/service-center.html">Support</a></nav></header>',
+            + '<header class="utility-header"><a class="logo" href="/admin.html">BongoraBD.</a><nav aria-label="Administration"><a href="/admin.html">Dashboard</a><a href="/admin-support.html">Users</a><a href="/moderation.html">Reviews</a><a href="/admin-category-requests.html">Categories</a><a href="/finance.html">Finance</a><a href="/service-center.html">Support</a></nav></header>',
             page,
             count=1,
             flags=re.I,
@@ -990,24 +995,24 @@ def decorate_page(page, route):
 def seo_static(page, filename, base):
     private = filename != "index.html"
     titles = {
-        "index.html": "Bongora — বাংলাদেশের অনলাইন মার্কেটপ্লেস",
-        "signin.html": "Customer Sign In | Bongora",
-        "signup.html": "Customer Sign Up | Bongora",
-        "become-seller.html": "Become a Seller | Bongora",
-        "seller-signin.html": "Seller Sign In | Bongora",
-        "admin.html": "Admin Dashboard | Bongora",
-        "seller.html": "Seller Dashboard | Bongora",
-        "customer.html": "Customer Dashboard | Bongora",
-        "admin-login.html": "Admin Sign In | Bongora",
-        "admin-setup.html": "First-Time Admin Setup | Bongora",
-        "profile.html": "My Profile | Bongora",
-        "service-center.html": "Support Inbox | Bongora",
-        "inquiries.html": "Chatbot Inquiries | Bongora",
-        "chat.html": "Messages | Bongora",
-        "finance.html": "Financial Management | Bongora",
-        "workspace.html": "SEO & Marketing | Bongora",
+        "index.html": "BongoraBD — বাংলাদেশের অনলাইন মার্কেটপ্লেস",
+        "signin.html": "Customer Sign In | BongoraBD",
+        "signup.html": "Customer Sign Up | BongoraBD",
+        "become-seller.html": "Become a Seller | BongoraBD",
+        "seller-signin.html": "Seller Sign In | BongoraBD",
+        "admin.html": "Admin Dashboard | BongoraBD",
+        "seller.html": "Seller Dashboard | BongoraBD",
+        "customer.html": "Customer Dashboard | BongoraBD",
+        "admin-login.html": "Admin Sign In | BongoraBD",
+        "admin-setup.html": "First-Time Admin Setup | BongoraBD",
+        "profile.html": "My Profile | BongoraBD",
+        "service-center.html": "Support Inbox | BongoraBD",
+        "inquiries.html": "Chatbot Inquiries | BongoraBD",
+        "chat.html": "Messages | BongoraBD",
+        "finance.html": "Financial Management | BongoraBD",
+        "workspace.html": "SEO & Marketing | BongoraBD",
     }
-    title = titles.get(filename, "Bongora")
+    title = titles.get(filename, "BongoraBD")
     page = re.sub(
         r"<title>.*?</title>",
         "<title>" + esc(title) + "</title>",
@@ -1016,9 +1021,9 @@ def seo_static(page, filename, base):
         flags=re.I | re.S,
     )
     desc = (
-        "Bongora-তে পণ্য ও উদ্যোক্তাদের দোকান খুঁজুন।"
+        "BongoraBD-তে পণ্য ও উদ্যোক্তাদের দোকান খুঁজুন।"
         if not private
-        else "Bongora অ্যাকাউন্ট ও ব্যবসায়িক সেবা।"
+        else "BongoraBD অ্যাকাউন্ট ও ব্যবসায়িক সেবা।"
     )
     meta = (
         '<meta name="description" content="'
@@ -1040,7 +1045,7 @@ def seo_static(page, filename, base):
             '<link rel="canonical" href="'
             + esc(canonical, quote=True)
             + '"><meta property="og:type" content="website">'
-            + '<meta property="og:site_name" content="Bongora">'
+            + '<meta property="og:site_name" content="BongoraBD">'
             + '<meta property="og:locale" content="bn_BD">'
             + '<meta property="og:url" content="'
             + esc(canonical, quote=True)
@@ -1885,13 +1890,14 @@ class Handler(BaseHTTPRequestHandler):
         schema_json = json.dumps(schema, ensure_ascii=False).replace("<", "\\u003c")
         page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)}</title>
 <meta name="description" content="{esc(desc,quote=True)}"><meta name="robots" content="{robots}"><link rel="canonical" href="{esc(canonical,quote=True)}">
-<meta property="og:type" content="{'product' if route=='/product.html' else 'website'}"><meta property="og:site_name" content="Bongora"><meta property="og:locale" content="bn_BD"><meta property="og:title" content="{esc(title,quote=True)}"><meta property="og:description" content="{esc(desc,quote=True)}"><meta property="og:url" content="{esc(canonical,quote=True)}">{image_meta}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{esc(title,quote=True)}"><meta name="twitter:description" content="{esc(desc,quote=True)}">
+<meta property="og:type" content="{'product' if route=='/product.html' else 'website'}"><meta property="og:site_name" content="BongoraBD"><meta property="og:locale" content="bn_BD"><meta property="og:title" content="{esc(title,quote=True)}"><meta property="og:description" content="{esc(desc,quote=True)}"><meta property="og:url" content="{esc(canonical,quote=True)}">{image_meta}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{esc(title,quote=True)}"><meta name="twitter:description" content="{esc(desc,quote=True)}">
 <script type="application/ld+json">{schema_json}</script><link rel="stylesheet" href="/market.css"><link rel="stylesheet" href="/product-variants.css">{extra_script}</head>
-<body><header class="market-header"><a class="brand" href="/">BONGORA</a><nav><a href="/products.html">সব পণ্য</a><a href="/become-seller.html">Become a Seller</a><a data-guest-nav href="/signin.html">Sign In</a><a data-customer-nav hidden href="/profile.html">My Profile</a><a data-customer-nav hidden href="/orders.html">Orders</a><button data-signout hidden type="button">Sign Out</button><a href="/cart.html">Cart</a></nav></header><main class="market-main">{body}</main><footer>© Bongora · Local prototype · Prices in BDT</footer><script defer src="/account-nav.js"></script></body></html>"""
+<body><header class="market-header"><a class="brand" href="/">BONGORABD</a><nav><a href="/products.html">সব পণ্য</a><a href="/become-seller.html">Become a Seller</a><a data-guest-nav href="/signin.html">Sign In</a><a data-customer-nav hidden href="/profile.html">My Profile</a><a data-customer-nav hidden href="/orders.html">Orders</a><button data-signout hidden type="button">Sign Out</button><a href="/cart.html">Cart</a></nav></header><main class="market-main">{body}</main><footer>© BongoraBD · Local prototype · Prices in BDT</footer><script defer src="/account-nav.js"></script></body></html>"""
         return self.send_text(page)
 
     def save_cms_image(self, raw64, db):
         from media_validation import responsive_variants, validate_image
+        import storage_usage
 
         raw, ext = validate_image(raw64)
         filename = secrets.token_hex(16) + "." + ext
@@ -1901,19 +1907,21 @@ class Handler(BaseHTTPRequestHandler):
             db.execute("BEGIN IMMEDIATE")
         try:
             IMAGES.mkdir(parents=True, exist_ok=True)
-            with os.scandir(IMAGES) as entries:
-                used = sum(
-                    entry.stat(follow_symlinks=False).st_size
-                    for entry in entries
-                    if entry.is_file(follow_symlinks=False)
-                )
+            storage_usage.assert_upload_capacity(
+                IMAGES,
+                IMAGES.parent / "private",
+                sum(len(content) for _, content in files),
+                suspend_at_bytes=min(
+                    PUBLIC_MEDIA_QUOTA_BYTES,
+                    LOCAL_STORAGE_UPLOAD_SUSPEND_BYTES,
+                ),
+                free_space_reserve_bytes=LOCAL_STORAGE_FREE_SPACE_RESERVE_BYTES,
+            )
+        except storage_usage.UploadSuspended as error:
+            raise services.Invalid(str(error), 409) from error
         except OSError as error:
             raise services.Invalid("Public media storage is unavailable.", 503) from error
         incoming = sum(len(content) for _, content in files)
-        if used + incoming > PUBLIC_MEDIA_QUOTA_BYTES:
-            raise services.Invalid(
-                "The 5 GiB public media storage limit has been reached.", 409
-            )
         written = []
         try:
             for name, content in files:
@@ -1921,7 +1929,8 @@ class Handler(BaseHTTPRequestHandler):
                 with path.open("xb") as output:
                     written.append(path)
                     output.write(content)
-        except OSError as error:
+            storage_usage.record(db, "public_upload", incoming)
+        except (OSError, sqlite3.Error) as error:
             cleanup_error = None
             for path in written:
                 try:
@@ -1933,6 +1942,11 @@ class Handler(BaseHTTPRequestHandler):
                     "Upload failed and partial public media needs administrator cleanup.",
                     503,
                 ) from cleanup_error
+            if isinstance(error, sqlite3.Error):
+                raise services.Invalid(
+                    "Storage usage could not be recorded; upload was not saved.",
+                    503,
+                ) from error
             raise services.Invalid("Public media could not be saved.", 503) from error
         return filename
 
@@ -1943,8 +1957,8 @@ class Handler(BaseHTTPRequestHandler):
             "announcement": "বাংলাদেশের উদ্যোক্তাদের জন্য নতুন বাজার",
             "featured_title": "নতুন এসেছে",
             "recommendation_title": "Just For You",
-            "homepage_meta_title": "Bongora — বাংলাদেশের অনলাইন মার্কেটপ্লেস",
-            "homepage_meta_description": "Bongora-তে পণ্য ও উদ্যোক্তাদের দোকান খুঁজুন।",
+            "homepage_meta_title": "BongoraBD — বাংলাদেশের অনলাইন মার্কেটপ্লেস",
+            "homepage_meta_description": "BongoraBD-তে পণ্য ও উদ্যোক্তাদের দোকান খুঁজুন।",
             "show_featured": "1",
             "show_categories": "1",
             "show_recommendations": "1",
@@ -2046,7 +2060,7 @@ class Handler(BaseHTTPRequestHandler):
             current["description"]
             if current
             else "বাংলাদেশের অনলাইন মার্কেটপ্লেসে আপনার পছন্দের ক্যাটাগরি খুঁজুন"
-        ) or ("Bongora-তে " + title + " ক্যাটাগরির পণ্য দেখুন")
+        ) or ("BongoraBD-তে " + title + " ক্যাটাগরির পণ্য দেখুন")
         base = self.base_url()
         canonical = (
             base
@@ -2722,7 +2736,7 @@ class Handler(BaseHTTPRequestHandler):
                 "id": order_id,
                 "date": order["created_at"],
                 "buyer": order["customer_name"],
-                "seller": store["name"] if store else "Bongora marketplace",
+                "seller": store["name"] if store else "BongoraBD marketplace",
                 "items": lines,
                 "subtotal": subtotal,
                 "shipping": shipping,
@@ -2753,7 +2767,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime)
         self.send_header(
             "Content-Disposition",
-            f'attachment; filename="Bongora-Invoice-{order_id}.{fmt}"',
+            f'attachment; filename="BongoraBD-Invoice-{order_id}.{fmt}"',
         )
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "private, no-store")
@@ -2948,7 +2962,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         import private_files
 
-        if private_files.handle(self, route, None, connect, IMAGES):
+        if private_files.handle(
+            self,
+            route,
+            None,
+            connect,
+            IMAGES,
+            min(PUBLIC_MEDIA_QUOTA_BYTES, LOCAL_STORAGE_UPLOAD_SUSPEND_BYTES),
+            LOCAL_STORAGE_FREE_SPACE_RESERVE_BYTES,
+        ):
             return
         import account_control
 
@@ -3028,6 +3050,30 @@ class Handler(BaseHTTPRequestHandler):
                     (user["id"],),
                 ).fetchall()
                 return self.reply(200, {"requests": [dict(r) for r in rows]})
+        if route == "/api/admin/storage-usage":
+            import storage_usage
+
+            try:
+                with connect() as db:
+                    user = self.current_user(db)
+                    if not user or user["role"] != "admin":
+                        return self.reply(403, {"error": "Admin access required"})
+                    report = storage_usage.usage_report(
+                        db,
+                        IMAGES,
+                        IMAGES.parent / "private",
+                        public_hard_limit_bytes=PUBLIC_MEDIA_QUOTA_BYTES,
+                        suspend_at_bytes=min(
+                            PUBLIC_MEDIA_QUOTA_BYTES,
+                            LOCAL_STORAGE_UPLOAD_SUSPEND_BYTES,
+                        ),
+                        free_space_reserve_bytes=LOCAL_STORAGE_FREE_SPACE_RESERVE_BYTES,
+                    )
+            except (OSError, sqlite3.Error):
+                return self.reply(
+                    503, {"error": "Local storage usage is temporarily unavailable"}
+                )
+            return self.reply(200, report)
         if route == "/api/admin/category-requests":
             with connect() as db:
                 user = self.current_user(db)
@@ -3075,7 +3121,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/zip")
             self.send_header(
-                "Content-Disposition", 'attachment; filename="Bongora_Backup.zip"'
+                "Content-Disposition", 'attachment; filename="BongoraBD_Backup.zip"'
             )
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
@@ -3227,7 +3273,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/csv; charset=utf-8")
             self.send_header(
-                "Content-Disposition", 'attachment; filename="bongora_inventory.csv"'
+                "Content-Disposition", 'attachment; filename="bongorabd_inventory.csv"'
             )
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
@@ -3400,6 +3446,19 @@ class Handler(BaseHTTPRequestHandler):
             if not file.is_file():
                 return self.send_error(404)
             raw = file.read_bytes()
+            import storage_usage
+
+            try:
+                with connect() as db:
+                    storage_usage.record(
+                        db,
+                        "public_read",
+                        0 if self.command == "HEAD" else len(raw),
+                    )
+            except sqlite3.Error:
+                return self.send_error(
+                    503, "Local storage usage monitoring is unavailable"
+                )
             self.send_response(200)
             self.send_header(
                 "Content-Type",
@@ -3468,12 +3527,17 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/chatbot/catalog":
             query = parse_qs(urlsplit(self.path).query)
             term = query.get("q", [""])[0].strip()[:100]
+            browse = query.get("browse", ["false"])[0].lower() == "true"
             try:
                 product_id = int(query.get("product_id", ["0"])[0] or 0)
                 limit = int(query.get("limit", ["5"])[0])
             except ValueError:
                 return self.reply(400, {"error": "Invalid catalog search"})
-            if product_id < 0 or not 1 <= limit <= 10 or (not term and not product_id):
+            if (
+                product_id < 0
+                or not 1 <= limit <= 10
+                or (not term and not product_id and not browse)
+            ):
                 return self.reply(400, {"error": "Provide a product or search term"})
             with connect() as db:
                 params = []
@@ -3481,7 +3545,7 @@ class Handler(BaseHTTPRequestHandler):
                 if product_id:
                     where.append("p.id=?")
                     params.append(product_id)
-                else:
+                elif term:
                     words = list(dict.fromkeys(re.findall(r"[\w-]+", term, re.UNICODE)))[:8]
                     if not words:
                         return self.reply(200, {"products": [], "alternatives": []})
@@ -4015,7 +4079,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         import private_files
 
-        if private_files.handle(self, route, data, connect, IMAGES):
+        if private_files.handle(
+            self,
+            route,
+            data,
+            connect,
+            IMAGES,
+            min(PUBLIC_MEDIA_QUOTA_BYTES, LOCAL_STORAGE_UPLOAD_SUSPEND_BYTES),
+            LOCAL_STORAGE_FREE_SPACE_RESERVE_BYTES,
+        ):
             return
         import account_control
 
@@ -4480,7 +4552,7 @@ class Handler(BaseHTTPRequestHandler):
                             "conversation_id": inquiry["conversation_id"],
                             "kind": "chat",
                             "recipient": inquiry["recipient"],
-                            "subject": inquiry["subject"] or "Bongora Support",
+                            "subject": inquiry["subject"] or "BongoraBD Support",
                             "last_message_id": inquiry["last_message_id"],
                             "status": inquiry["status"],
                         },
@@ -4488,7 +4560,7 @@ class Handler(BaseHTTPRequestHandler):
                 recipient = "admin"
                 store_id = None
                 kind = "support"
-                subject = "Bongora Support"
+                subject = "BongoraBD Support"
                 if product_id is not None:
                     product = db.execute(
                         """SELECT p.id,p.product_code,p.name,s.id store_id,s.name store_name,
@@ -4528,7 +4600,7 @@ class Handler(BaseHTTPRequestHandler):
                         f"seller: {item['store_name']} ({item['seller_code']})."
                     )
                 else:
-                    context = "General Bongora support request."
+                    context = "General BongoraBD support request."
                 body = f"AI chat handoff — {context}\n\nRecent conversation:\n{summary}"
                 db.execute(
                     "INSERT OR IGNORE INTO conversations(customer_id,store_id,kind,created_at) VALUES(?,?,?,?)",
@@ -6120,7 +6192,7 @@ def admin_cli(args):
 
 def main_unlocked():
     configured_public_url()
-    parser = argparse.ArgumentParser(description="Bongora local prototype server")
+    parser = argparse.ArgumentParser(description="BongoraBD local prototype server")
     sub = parser.add_subparsers(dest="command")
     serve = sub.add_parser("serve")
     serve.add_argument(
@@ -6160,7 +6232,7 @@ def main_unlocked():
     else:
         port = args.port if args.command == "serve" else 5500
         needs_setup = prepare_admin_setup()
-        print(f"Bongora local server: http://127.0.0.1:{port}/", flush=True)
+        print(f"BongoraBD local server: http://127.0.0.1:{port}/", flush=True)
         if needs_setup:
             print(
                 f"FIRST ADMIN SETUP: http://127.0.0.1:{port}/admin-setup.html",

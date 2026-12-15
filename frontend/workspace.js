@@ -98,7 +98,7 @@
     const heading = el("div", undefined, "workspace-page-heading");
     const copy = el("div");
     copy.append(
-      el("p", "BONGORA / GROWTH WORKSPACE", "eyebrow"),
+      el("p", "BONGORABD / GROWTH WORKSPACE", "eyebrow"),
       el("h1", "SEO & Marketing"),
       el("p", "Plan your next move. Keep your catalog ready to be discovered."),
     );
@@ -272,7 +272,7 @@
         "SEO title",
         "title",
         "input",
-        p.seo_title || p.name + " | Bongora",
+        p.seo_title || p.name + " | BongoraBD",
       );
       t.required = true;
       t.maxLength = 70;

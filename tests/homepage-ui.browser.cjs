@@ -191,7 +191,7 @@ const assert = require("node:assert/strict");
     await duplicate.waitFor({ state: "visible" });
     assert(await page.locator("#homeEmpty").isHidden());
 
-    await page.locator("#searchInput").fill("no-such-bongora-product");
+    await page.locator("#searchInput").fill("no-such-bongorabd-product");
     await page.locator("#searchInput").press("Enter");
     await page.locator("#homeEmpty").waitFor({ state: "visible" });
     await page.locator("#resetProducts").click();

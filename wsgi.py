@@ -1,4 +1,4 @@
-"""WSGI compatibility adapter for existing Bongora handlers.
+"""WSGI compatibility adapter for existing BongoraBD handlers.
 Keep business handlers authoritative; initialize migrations offline before serving.
 Request and response buffers are bounded by the existing local API limits.
 """

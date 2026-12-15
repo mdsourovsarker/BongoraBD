@@ -454,7 +454,7 @@ def public(h, route, connect):
                             + "</item>"
                         )
                 xml = (
-                    '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Bongora product feed</title><link>'
+                    '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>BongoraBD product feed</title><link>'
                     + xe(base)
                     + "</link><description>Actual approved catalogue; Merchant Center Not Connected</description>"
                     + "".join(items)
@@ -467,8 +467,8 @@ def public(h, route, connect):
                     "SELECT record_id,title,body,slug FROM public_articles WHERE visible=1 ORDER BY record_id DESC LIMIT 25 OFFSET ?",
                     ((page - 1) * 25,),
                 ).fetchall()
-                title = "Bongora Journal"
-                body = "<h1>Bongora Journal</h1>" + "".join(
+                title = "BongoraBD Journal"
+                body = "<h1>BongoraBD Journal</h1>" + "".join(
                     '<article class="ui-card"><h2><a href="/journal/'
                     + str(r["record_id"])
                     + "/"
@@ -495,7 +495,7 @@ def public(h, route, connect):
                 canonical = (
                     base + "/journal.html" + ("?page=" + str(page) if page > 1 else "")
                 )
-                description = "Stories, guides and marketplace news from Bongora."
+                description = "Stories, guides and marketplace news from BongoraBD."
             else:
                 match = re.fullmatch(r"/journal/(\d+)/[^/]+", route)
                 if not match:
@@ -548,7 +548,7 @@ def public(h, route, connect):
                 ),
                 "headline": title,
                 "url": canonical,
-                "publisher": {"@type": "Organization", "name": "Bongora", "url": base},
+                "publisher": {"@type": "Organization", "name": "BongoraBD", "url": base},
             }
             if route != "/journal.html":
                 schema.update(
@@ -564,20 +564,20 @@ def public(h, route, connect):
             html = (
                 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'
                 + e(title)
-                + ' | Bongora</title><meta name="description" content="'
+                + ' | BongoraBD</title><meta name="description" content="'
                 + e(description, quote=True)
                 + '"><meta name="robots" content="index,follow"><link rel="canonical" href="'
                 + e(canonical, quote=True)
                 + '"><meta property="og:type" content="'
                 + ("article" if route != "/journal.html" else "website")
-                + '"><meta property="og:site_name" content="Bongora"><meta property="og:locale" content="bn_BD"><meta property="og:title" content="'
-                + e(title + " | Bongora", quote=True)
+                + '"><meta property="og:site_name" content="BongoraBD"><meta property="og:locale" content="bn_BD"><meta property="og:title" content="'
+                + e(title + " | BongoraBD", quote=True)
                 + '"><meta property="og:description" content="'
                 + e(description[:170], quote=True)
                 + '"><meta property="og:url" content="'
                 + e(canonical, quote=True)
                 + '"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="'
-                + e(title + " | Bongora", quote=True)
+                + e(title + " | BongoraBD", quote=True)
                 + '"><meta name="twitter:description" content="'
                 + e(description[:170], quote=True)
                 + '">'

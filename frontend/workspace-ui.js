@@ -8,7 +8,7 @@
     bar = document.createElement("div");
   bar.className = "mobile-workbar";
   bar.innerHTML =
-    '<button type="button" aria-controls="work-navigation" aria-expanded="false">☰ <span>Menu</span></button><a href="/">Bongora</a>';
+    '<button type="button" aria-controls="work-navigation" aria-expanded="false">☰ <span>Menu</span></button><a href="/">BongoraBD</a>';
   document.body.prepend(bar);
   const toggle = bar.querySelector("button"),
     close = document.createElement("button");

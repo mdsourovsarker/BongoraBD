@@ -212,7 +212,7 @@ window.BongoraWebsiteManager = async function (content, toolbar, api, notify) {
       const panel = document.createElement("div");
       panel.className = "website-group";
       panel.innerHTML =
-        '<h3>Backup & Data Safety</h3><p>Download a consistent backup of your SQLite database and uploaded images. Keep it in a safe private location.</p><p><a class="button" href="/api/admin/backup" download="Bongora_Backup.zip">↓ Download Complete Backup</a></p><p class="form-note">Restore is intentionally offline-only: stop the server, back up the current data, then restore from a trusted archive using the documented procedure. Never restore over a running server.</p>';
+        '<h3>Backup & Data Safety</h3><p>Download a consistent backup of your SQLite database and uploaded images. Keep it in a safe private location.</p><p><a class="button" href="/api/admin/backup" download="BongoraBD_Backup.zip">↓ Download Complete Backup</a></p><p class="form-note">Restore is intentionally offline-only: stop the server, back up the current data, then restore from a trusted archive using the documented procedure. Never restore over a running server.</p>';
       workspace.append(back, panel);
     });
     // Banner management uses independent authenticated endpoints.

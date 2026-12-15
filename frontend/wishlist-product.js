@@ -115,7 +115,7 @@
       states.set(id, d.saved);
       notice(d.saved ? labels().saved : "Removed from wishlist");
       document.dispatchEvent(
-        new CustomEvent("bongora:wishlist", { detail: { id, saved: d.saved } }),
+        new CustomEvent("bongorabd:wishlist", { detail: { id, saved: d.saved } }),
       );
       try {
         localStorage.setItem("bongora_wishlist_changed", String(Date.now()));
@@ -146,6 +146,6 @@
       schedule();
     }
   });
-  document.addEventListener("bongora:language", paint);
+  document.addEventListener("bongorabd:language", paint);
   schedule();
 })();

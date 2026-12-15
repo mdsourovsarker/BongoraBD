@@ -264,7 +264,7 @@
       "</div><div><h1 data-no-translate>" +
       E(u.fullname) +
       "</h1><p data-no-translate>" +
-      E(e?.title || "Bongora administrator") +
+      E(e?.title || "BongoraBD administrator") +
       '</p><div class="team-profile-meta"><span>' +
       E(e?.employee_code || "Primary administrator") +
       "</span><span>" +

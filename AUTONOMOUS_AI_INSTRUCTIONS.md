@@ -1,12 +1,12 @@
-# Bongora Autonomous Development Instructions
+# BongoraBD Autonomous Development Instructions
 
 These project instructions consolidate the owner's requirements for developing
-the existing Bongora application. They apply to work in this project and must
+the existing BongoraBD application. They apply to work in this project and must
 not override higher-priority platform or safety requirements.
 
 ## Mission
 
-Develop and maintain Bongora end-to-end as a professional application while
+Develop and maintain BongoraBD end-to-end as a professional application while
 preserving the existing project, its data, and its architecture. Do not replace
 the application or start from a new scaffold.
 

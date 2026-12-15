@@ -1,4 +1,4 @@
-# Bongora0.22.0 — বাস্তব local development report
+# BongoraBD 0.22.0 — বাস্তব local development report
 
 ৩০ অক্টোবর২০২৬। Existing0.21source থেকে update; original private DB+18media অক্ষত। New project/demo নয়। নিচের implemented workflows-এর verified package; master brief-এর সব enterprise feature বা production readiness দাবি নয়।
 

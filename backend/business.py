@@ -669,7 +669,7 @@ def handle_get(h, route, connect):
                             raw, mime = render_text_document(
                                 title,
                                 [
-                                    "Bongora Commission Statement",
+                                    "BongoraBD Commission Statement",
                                     *lines,
                                     "Not a tax invoice. References document payments made outside this application.",
                                 ],
@@ -941,8 +941,8 @@ def render_store(h, connect):
             + '" alt="Store logo"></div>',
         )
     page = page.replace(
-        "<title>Store | Bongora</title>",
-        "<title>" + escape(store["name"]) + " | Bongora</title>",
+        "<title>Store | BongoraBD</title>",
+        "<title>" + escape(store["name"]) + " | BongoraBD</title>",
     )
     page = page.replace(
         '<h1 id="store-name" data-no-translate></h1>',
@@ -961,11 +961,11 @@ def render_store(h, connect):
         + "".join(h.product_card(p) for p in products)
         + "</div>",
     )
-    store_title = store["name"] + " | Bongora"
+    store_title = store["name"] + " | BongoraBD"
     store_description = str(store["about"] or "").strip()
     if len(store_description) < 20:
         store_description = (
-            "Explore approved products from " + store["name"] + " on Bongora."
+            "Explore approved products from " + store["name"] + " on BongoraBD."
         )
     store_description = store_description[:160]
     canonical = h.base_url() + "/store.html?id=" + str(sid)
@@ -982,7 +982,7 @@ def render_store(h, connect):
         + escape(store_description, quote=True)
         + '"><meta name="robots" content="index,follow"><link rel="canonical" href="'
         + escape(canonical, quote=True)
-        + '"><meta property="og:type" content="website"><meta property="og:site_name" content="Bongora"><meta property="og:locale" content="bn_BD"><meta property="og:title" content="'
+        + '"><meta property="og:type" content="website"><meta property="og:site_name" content="BongoraBD"><meta property="og:locale" content="bn_BD"><meta property="og:title" content="'
         + escape(store_title, quote=True)
         + '"><meta property="og:description" content="'
         + escape(store_description, quote=True)

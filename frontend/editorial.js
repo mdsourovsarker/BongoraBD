@@ -50,7 +50,7 @@
                 kind: "keyword",
                 title: row.term,
                 details:
-                  "Source: current approved Bongora catalogue. " +
+                  "Source: current approved BongoraBD catalogue. " +
                   row.catalogue_products +
                   " matching catalogue products. Not search volume or ranking data.",
                 status: "planned",

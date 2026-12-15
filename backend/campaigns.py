@@ -215,7 +215,7 @@ def handle(h, route, data, connect):
                     msg = EmailMessage(policy=SMTP)
                     msg["To"] = row["email"]
                     msg["Subject"] = row["subject"]
-                    msg["X-Bongora-Delivery"] = "Not Connected - local draft only"
+                    msg["X-BongoraBD-Delivery"] = "Not Connected - local draft only"
                     msg["X-Unsent"] = "1"
                     msg.set_content(row["body"])
                     raw = msg.as_bytes()
@@ -223,7 +223,7 @@ def handle(h, route, data, connect):
                     h.send_header("Content-Type", "message/rfc822")
                     h.send_header(
                         "Content-Disposition",
-                        'attachment; filename="bongora-draft-' + str(oid) + '.eml"',
+                        'attachment; filename="bongorabd-draft-' + str(oid) + '.eml"',
                     )
                     h.send_header("Cache-Control", "no-store, private")
                     h.send_header("Content-Length", str(len(raw)))

@@ -1,4 +1,4 @@
-# Bongora Support Audit — Issue Log
+# BongoraBD Support Audit — Issue Log
 
 **Audit date:** 2026-11-22  
 **Status:** Implemented and verified locally; no deployment or push performed.
@@ -84,10 +84,10 @@ no public deployment or push was performed.
 **Status:** Implemented locally and verified; AI and marketplace databases
 remain separate.
 
-- Give customers one Bongora support interface and a continuous-looking
+- Give customers one BongoraBD support interface and a continuous-looking
   conversation experience across AI assistance and human support.
 - Product/order-specific requests route to the verified owning seller.
-  General and unassigned requests route to Bongora support.
+  General and unassigned requests route to BongoraBD support.
 - Preserve recipient-specific threads and access controls behind the unified
   customer interface. A seller must never see another seller's messages or
   admin-only support content.
@@ -111,7 +111,7 @@ unchanged.
 - Preserve the existing immutable database product ID for internal references,
   order history, and foreign keys. Add a separate, human-friendly public product
   code rather than replacing or deriving authorization from the database ID.
-- Use a server-generated code composed of Bongora's prefix, a stable public
+- Use a server-generated code composed of BongoraBD's prefix, a stable public
   seller code, and a random product token. Example only:
   `BG-HN4K-P7R2WQ`.
 - Assign each seller a unique seller code that does not change when the seller's

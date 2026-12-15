@@ -40,9 +40,24 @@ class LocalCompletionTests(ProductionGatewayTests):
   self.request('/api/private-files/kyc-review',review,user=3,status=409)
   req=urllib.request.Request(self.base+'/api/private-files/download?id='+str(fid),headers={'Cookie':self.cookies[2]})
   with urllib.request.urlopen(req) as r:self.assertEqual(r.headers['Content-Type'],'image/webp');self.assertIn('no-store',r.headers['Cache-Control']);self.assertTrue(r.read().startswith(b'RIFF'))
+  report=self.request('/api/admin/storage-usage',user=3)
+  self.assertEqual(report['monthly_operations']['private_upload']['requests'],1)
+  self.assertEqual(report['monthly_operations']['private_read']['requests'],2)
+  self.assertGreater(report['monthly_operations']['private_read']['bytes'],0)
   self.request('/api/private-files/download?id='+str(fid),user=1,status=403);self.request('/api/private-files/download?id='+str(fid),user=None,status=401)
   with app.connect() as db:name=db.execute('SELECT storage_name FROM private_files WHERE id=?',(fid,)).fetchone()[0]
+  self.assertNotIn(name,str(report))
   self.request('/uploads/'+name,user=None,status=404,raw=True);self.request('/backend/private/'+name,user=None,status=404,raw=True)
+ def test_private_upload_obeys_global_storage_suspend_limit(self):
+  from unittest.mock import patch
+  case=self.request('/api/private-files/kyc-open',{},user=2)['case_id']
+  payload={'kind':'kyc','reference_id':case,'image_base64':self.image()}
+  with patch.object(app,'LOCAL_STORAGE_UPLOAD_SUSPEND_BYTES',0):
+   self.request('/api/private-files/upload',payload,user=2,status=409)
+  private_directory=app.IMAGES.parent/'private'
+  self.assertEqual(list(private_directory.iterdir()),[])
+  with app.connect() as db:
+   self.assertEqual(db.execute("SELECT count(*) FROM private_files WHERE status='active'").fetchone()[0],0)
  def test_ticket_image_attachment_support_scope_and_malicious_upload(self):
   self.request('/api/tickets/create',{'kind':'support','subject':'Private attachment test','body':'Help with a synthetic document'})
   tid=self.request('/api/tickets')['tickets'][0]['id'];path='/api/private-files/list?kind=ticket&reference_id='+str(tid)
@@ -162,7 +177,7 @@ class LocalCompletionTests(ProductionGatewayTests):
   from contextlib import closing
   from datetime import datetime,timezone,timedelta
   self.request('/api/notifications/preferences',{'product_alerts':False,'marketing_opt_in':True},user=1)
-  d={'title':'Local campaign schedule','subject':'Useful update','body':'Hello {name}. News from Bongora.','segment':'newsletter','scheduled_at':(datetime.now(timezone.utc)-timedelta(minutes=1)).isoformat()}
+  d={'title':'Local campaign schedule','subject':'Useful update','body':'Hello {name}. News from BongoraBD.','segment':'newsletter','scheduled_at':(datetime.now(timezone.utc)-timedelta(minutes=1)).isoformat()}
   cid=self.request('/api/workspace/campaigns/save',d,user=3)['campaign_id'];self.request('/api/workspace/campaigns/approve',{'campaign_id':cid,'revision':0},user=3)
   with tempfile.TemporaryDirectory() as td:
    dbpath=Path(td)/'copy.sqlite3'
@@ -227,16 +242,16 @@ class LocalCompletionTests(ProductionGatewayTests):
  def test_browser_html_not_found_is_branded_but_asset_errors_keep_default_response(self):
   request=urllib.request.Request(self.base+'/unknown-browser-page',headers={'Accept':'text/html'})
   with self.assertRaises(urllib.error.HTTPError) as response:urllib.request.urlopen(request)
-  error=response.exception;self.assertEqual(error.code,404);self.assertIn('BONGORA / 404',error.read().decode());error.close()
+  error=response.exception;self.assertEqual(error.code,404);self.assertIn('BONGORABD / 404',error.read().decode());error.close()
   request=urllib.request.Request(self.base+'/missing-style.css',headers={'Accept':'text/html'})
   with self.assertRaises(urllib.error.HTTPError) as response:urllib.request.urlopen(request)
-  error=response.exception;self.assertEqual(error.code,404);self.assertNotIn('BONGORA / 404',error.read().decode());error.close()
+  error=response.exception;self.assertEqual(error.code,404);self.assertNotIn('BONGORABD / 404',error.read().decode());error.close()
   request=urllib.request.Request(self.base+'/unknown-browser-page',headers={'Accept':'text/html'},method='HEAD')
   with self.assertRaises(urllib.error.HTTPError) as response:urllib.request.urlopen(request)
   error=response.exception;self.assertEqual(error.code,404);self.assertEqual(error.read(),b'');error.close()
   request=urllib.request.Request(self.base+'/api/missing-endpoint',headers={'Accept':'text/html'})
   with self.assertRaises(urllib.error.HTTPError) as response:urllib.request.urlopen(request)
-  error=response.exception;self.assertEqual(error.code,404);self.assertNotIn('BONGORA / 404',error.read().decode());error.close()
+  error=response.exception;self.assertEqual(error.code,404);self.assertNotIn('BONGORABD / 404',error.read().decode());error.close()
  def test_technical_audit_fetches_only_local_fixed_public_pages_and_reports_real_results(self):
   uid=self.employee('seo_specialist');self.request('/api/workspace/technical/start',{},user=1,status=403)
   jid=self.request('/api/workspace/technical/start',{},user=uid)['job_id']

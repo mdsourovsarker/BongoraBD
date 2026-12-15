@@ -22,7 +22,7 @@
       support: "Support Center",
       helpSupport: "Help & Support",
       becomeSeller: "Become a Seller",
-      welcome: "Welcome to Bongora",
+      welcome: "Welcome to BongoraBD",
       footerIntro: "A marketplace for everyday discoveries.",
       cod: "Cash on Delivery",
       customerCare: "Customer Care",
@@ -30,7 +30,7 @@
       faq: "Frequently Asked Questions",
       shippingPolicy: "Shipping Policy",
       returns: "Returns & Refunds",
-      about: "About Bongora",
+      about: "About BongoraBD",
       privacy: "Privacy & Data",
       terms: "Terms & Policies",
       stayConnected: "Stay connected",
@@ -43,7 +43,7 @@
       newsletterPreviewRetention: "Retention period: 0 days (no data stored).",
       editCover: "Edit cover",
       editProfile: "Edit profile",
-      yourSpace: "Your own corner of Bongora.",
+      yourSpace: "Your own corner of BongoraBD.",
       overview: "Overview",
       reviews: "Reviews",
       addresses: "Address Book",
@@ -433,7 +433,7 @@
       phrase_088a1eecbab0: "Refresh technical audits",
       phrase_1dd15829be1d: "Refund threshold (BDT)",
       phrase_aea4a04a8042: "Rejected",
-      phrase_e2591c1ff92a: "Return to Bongora",
+      phrase_e2591c1ff92a: "Return to BongoraBD",
       phrase_39eab87cf8df:
         "Review up to 100 active sessions. Older sessions may have no device information.",
       phrase_30b9f8cb81c3: "Run local technical audit",
@@ -653,7 +653,7 @@
       facetColour: "Colour",
       facetSize: "Size",
       facetAll: "All",
-      exploreMenu: "Explore Bongora",
+      exploreMenu: "Explore BongoraBD",
       menuOpen: "Open menu",
       menuClose: "Close menu",
       announcementClose: "Dismiss announcement",
@@ -898,7 +898,7 @@
     "একটি Conversation নির্বাচন করুন": "chooseConversation",
     "আপনার শপিং ব্যাগ": "cart",
     "সাপোর্ট ও অভিযোগ": "support",
-    "আপনার পাশে Bongora": "support",
+    "আপনার পাশে BongoraBD": "support",
     "সাইন ইন ↗": "signIn",
     "Help & Support": "helpSupport",
     "Sign In সফল হয়েছে।": "signedIn",
@@ -1059,7 +1059,7 @@
         .querySelectorAll(".language-picker")
         .forEach((d) => (d.open = false));
       document.dispatchEvent(
-        new CustomEvent("bongora:language", { detail: { lang: next } }),
+        new CustomEvent("bongorabd:language", { detail: { lang: next } }),
       );
       return true;
     } catch {

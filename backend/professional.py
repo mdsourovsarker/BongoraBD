@@ -222,7 +222,7 @@ def handle_get(h, route, connect):
                     ]
                 else:
                     raise core.Invalid("Invalid report")
-                send_csv(h, rows, cols, "bongora-" + kind)
+                send_csv(h, rows, cols, "bongorabd-" + kind)
                 return True
             else:
                 raise core.Invalid("Not found", 404)

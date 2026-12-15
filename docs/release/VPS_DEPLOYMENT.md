@@ -5,7 +5,7 @@ server. These files are deployment candidates, not evidence of production safety
 No capacity or 2 GB concurrency claim has been measured. Do not run multiple
 instances or use network-mounted SQLite. PostgreSQL migration is not implemented.
 
-1. Provision a supported Linux VPS and dedicated non-login `bongora` user. Keep
+1. Provision a supported Linux VPS and dedicated non-login `bongorabd` user. Keep
    Python loopback-only and expose only SSH plus the HTTPS reverse proxy.
 2. Install supported Python, Nginx and optionally the invoice requirements in a
    virtual environment. If using a venv, change systemd ExecStart to its Python.

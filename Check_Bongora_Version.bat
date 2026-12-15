@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo === Bongora local files ===
+echo === BongoraBD local files ===
 findstr /C:"data-demo="seller-register"" frontend\become-seller.html
 findstr /C:"/api/seller-register" frontend\auth.js
 findstr /C:"0.7.2" backend\server.py

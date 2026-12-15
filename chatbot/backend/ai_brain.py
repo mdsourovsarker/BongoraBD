@@ -84,13 +84,15 @@ class AIBrain:
         )
         if bengali_characters >= 3:
             return "bn"
+        if re.search(r"\bbongorabd-r\b", message.lower()):
+            return "banglish"
 
         words = set(re.findall(r"[a-z]+", message.lower()))
         banglish_words = {
             "ache", "ami", "amar", "apnar", "asha", "chaile", "chai",
             "dekhte", "dorkar", "hobe", "kibhabe", "kivabe", "korben",
             "korte", "koto", "nai", "parben", "ta", "taka", "ekhon",
-            "bongorar", "malik", "malikana", "ha", "den", "din", "ji", "hya",
+            "malik", "malikana", "ha", "den", "din", "ji", "hya",
         }
         if words & banglish_words:
             return "banglish"
@@ -346,7 +348,7 @@ class AIBrain:
     def _generate_gemini(self, prompt: str) -> tuple[str, dict[str, int]]:
         if not self.settings.gemini_api_key:
             raise ValueError("Gemini API key is not configured.")
-        model = self.settings.ai_model or "gemini-1.5-flash"
+        model = self.settings.ai_model or "gemini-flash-lite-latest"
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent"

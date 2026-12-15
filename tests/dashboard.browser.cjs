@@ -232,7 +232,7 @@ const pathModule = require("node:path");
         const downloadPromise = page.waitForEvent("download");
         await page.getByRole("button", { name: "Export CSV" }).click();
         const download = await downloadPromise;
-        assert.match(download.suggestedFilename(), /^bongora-dashboard-.*\.csv$/);
+        assert.match(download.suggestedFilename(), /^bongorabd-dashboard-.*\.csv$/);
         const csv = await readFile(await download.path(), "utf8");
         assert.match(csv, /Bangladesh date,Net merchandise sales \(BDT paisa\),Orders/);
         assert.match(csv, /,150000,6/);

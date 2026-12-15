@@ -1,6 +1,6 @@
-# Bongora Standalone AI Chatbot
+# BongoraBD Standalone AI Chatbot
 
-A standalone chatbot widget and API for Bongora, built with Vanilla JavaScript, FastAPI, and MySQL.
+A standalone chatbot widget and API for BongoraBD, built with Vanilla JavaScript, FastAPI, and MySQL.
 
 For step-by-step Bengali instructions for chat users and administrators, see [USER_MANUAL.md](./USER_MANUAL.md).
 For AI-assisted continuation and integration with other websites, see [AI_HANDOVER.md](./AI_HANDOVER.md).
@@ -44,7 +44,7 @@ The API and embeddable script are available at `http://127.0.0.1:8000` and `http
 
 ### One-click start on Windows
 
-After configuring `backend/.env` and creating the database, double-click **Start Chatbot.bat** in the project folder. On its first run it creates `.venv` and installs the backend dependencies, starts the API, and opens the local chat preview at `http://127.0.0.1:8000/`. If `backend/.env` is missing, it creates the file from the example and asks you to configure it before starting again. Keep the **Bongora Chatbot Server** window open while chatting; close it to stop the server.
+After configuring `backend/.env` and creating the database, double-click **Start Chatbot.bat** in the project folder. On its first run it creates `.venv` and installs the backend dependencies, starts the API, and opens the local chat preview at `http://127.0.0.1:8000/`. If `backend/.env` is missing, it creates the file from the example and asks you to configure it before starting again. Keep the **BongoraBD Chatbot Server** window open while chatting; close it to stop the server.
 
 ## 1-Snippet Website Integration
 
@@ -94,6 +94,8 @@ The isolated browser test serves `index.html` locally and mocks the chat API for
 - `GET /api/chat/sessions/{session_token}/messages` — retrieve stored conversation history.
 
 Session and message endpoints require a UUID v4 session token. Database writes use parameterized MySQL queries. Chat storage failures return HTTP 503 without exposing database details.
+
+In the integrated marketplace widget, general product-list questions browse verified approved listings and show up to four real product cards. If the approved catalog is empty or unavailable, the chatbot says so instead of claiming products exist or asking for an exact name.
 
 ## AI provider configuration
 

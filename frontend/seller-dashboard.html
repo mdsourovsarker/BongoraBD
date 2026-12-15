@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Seller Dashboard | BongoraBD</title>
+    <link rel="stylesheet" href="/auth.css" />
+    <style>
+      main {
+        display: block;
+        max-width: 1100px;
+        margin: 30px auto;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+        gap: 12px;
+      }
+      .metric {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .metric span {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .metric strong {
+        display: block;
+        margin-top: 6px;
+        font-size: 20px;
+      }
+      .orders {
+        display: grid;
+        gap: 14px;
+      }
+      .product-form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .product-form .full-width {
+        grid-column: 1 / -1;
+      }
+      .product-list {
+        display: grid;
+        gap: 12px;
+        margin-top: 16px;
+      }
+      .variant-editor {
+        display: grid;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .variant-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+      }
+      .order {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px;
+      }
+      .order h3 {
+        margin: 0 0 8px;
+      }
+      .order p {
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .actions button,
+      .secondary {
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 9px 12px;
+        cursor: pointer;
+      }
+      .actions .primary-action {
+        color: white;
+        background: var(--green);
+      }
+      .tracking-form {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .tracking-form input {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 9px;
+      }
+      @media (max-width: 650px) {
+        main {
+          margin: 16px auto;
+          padding: 0 14px;
+        }
+        .panel {
+          padding: 20px;
+        }
+        .tracking-form {
+          grid-template-columns: 1fr;
+        }
+        .product-form {
+          grid-template-columns: 1fr;
+        }
+        .product-form .full-width {
+          grid-column: auto;
+        }
+        .variant-row {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav class="nav">
+        <a href="/" class="logo">BongoraBD</a>
+        <div class="navlinks">
+          <a href="/">Marketplace</a>
+          <button class="secondary" id="signout" type="button">Sign out</button>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <span class="tag">STAGING SELLER</span>
+        <h1 id="storeName">Seller dashboard</h1>
+        <p>Manage staging COD orders and enter courier details manually. No payment or courier provider is connected.</p>
+        <div class="note">Payout balances are a staging projection. No money is transferred from this dashboard.</div>
+      </section>
+      <section class="panel">
+        <h2>Store overview</h2>
+        <div class="metrics" id="metrics" aria-live="polite"></div>
+      </section>
+      <section class="panel">
+        <h2>Request store profile changes</h2>
+        <p class="sub">Your current store identity stays public until an administrator approves a change request.</p>
+        <form id="storeChangeForm">
+          <div class="field">
+            <label for="storeChangeName">Store name</label>
+            <input id="storeChangeName" name="name" minlength="2" maxlength="100" required />
+          </div>
+          <div class="field">
+            <label for="storeChangeCategory">Store category</label>
+            <select id="storeChangeCategory" name="category" required>
+              <option value="">Loading categories…</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="storeChangeAbout">Store description</label>
+            <textarea id="storeChangeAbout" name="about" minlength="10" maxlength="500" required></textarea>
+          </div>
+          <div class="field">
+            <label for="storeChangeReason">Reason for this change request</label>
+            <textarea id="storeChangeReason" name="reason" minlength="10" maxlength="500" required></textarea>
+          </div>
+          <button class="primary" id="storeChangeSubmit" type="submit">Submit for approval</button>
+        </form>
+        <p id="storeChangeMessage" role="status" aria-live="polite"></p>
+        <div class="orders" id="storeChangeList"></div>
+      </section>
+      <section class="panel">
+        <h2>Products</h2>
+        <p class="sub">Submit products for admin review. Listings become public only after approval. Image uploads are not available in this no-R2 staging workflow.</p>
+        <form id="productForm" class="product-form">
+          <div class="field">
+            <label for="productName">Product name</label>
+            <input id="productName" name="name" minlength="3" maxlength="120" required />
+          </div>
+          <div class="field">
+            <label for="productCategory">Category</label>
+            <select id="productCategory" name="category" required>
+              <option value="">Loading categories…</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="productPrice">Price (BDT)</label>
+            <input id="productPrice" name="price" type="number" min="0.01" max="100000000" step="0.01" required />
+          </div>
+          <div class="field">
+            <label for="productStock">Stock quantity</label>
+            <input id="productStock" name="stock" type="number" min="0" max="1000000" step="1" required />
+          </div>
+          <div class="field">
+            <label for="productBrand">Brand (optional)</label>
+            <input id="productBrand" name="brand" maxlength="100" />
+          </div>
+          <div class="field">
+            <label for="productShortDescription">Short description (optional)</label>
+            <input id="productShortDescription" name="short_description" maxlength="200" />
+          </div>
+          <div class="field full-width">
+            <label for="productDescription">Description</label>
+            <textarea id="productDescription" name="description" minlength="10" maxlength="1000" rows="5" required></textarea>
+          </div>
+          <div class="full-width">
+            <button class="primary" id="productSubmit" type="submit">Submit product for review</button>
+            <button class="secondary" id="cancelProductEdit" type="button" hidden>Cancel editing</button>
+          </div>
+        </form>
+        <p id="productMessage" role="status" aria-live="polite"></p>
+        <div class="product-list" id="productList"></div>
+      </section>
+      <section class="panel">
+        <h2>Payout requests</h2>
+        <p class="sub">Requests reserve the staging balance. An admin records any external transfer separately.</p>
+        <form id="payoutForm">
+          <div class="field">
+            <label for="payoutAmount">Amount (BDT)</label>
+            <input id="payoutAmount" name="amount" type="number" min="0.01" step="0.01" required />
+          </div>
+          <button class="primary" type="submit">Request manual payout</button>
+        </form>
+        <p id="payoutMessage" role="status" aria-live="polite"></p>
+        <div class="orders" id="payoutList"></div>
+      </section>
+      <section class="panel">
+        <div class="page-heading">
+          <div>
+            <h2>Recent orders</h2>
+            <p class="sub">Up to 100 order items for your store.</p>
+          </div>
+          <button class="secondary" id="refresh" type="button">Refresh</button>
+        </div>
+        <p id="status" role="status" aria-live="polite">Loading orders…</p>
+        <div class="orders" id="orders"></div>
+      </section>
+    </main>
+    <script defer src="/seller-dashboard.js"></script>
+  </body>
+</html>

@@ -24,7 +24,7 @@ def project_lock(root):
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             raise RuntimeError(
-                "Bongora is running or another update/restore is active. Stop it first."
+                "BongoraBD is running or another update/restore is active. Stop it first."
             ) from None
         try:
             yield

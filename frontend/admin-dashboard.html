@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Admin Control Center | BongoraBD</title>
+    <link rel="stylesheet" href="/auth.css" />
+    <style>
+      main {
+        display: block;
+        max-width: 1000px;
+        margin: 30px auto;
+      }
+      .panel + .panel {
+        margin-top: 22px;
+      }
+      .application-list {
+        display: grid;
+        gap: 14px;
+      }
+      .product-list {
+        display: grid;
+        gap: 14px;
+      }
+      .application {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px;
+      }
+      .application h3 {
+        margin: 0 0 8px;
+      }
+      .application p {
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .actions button,
+      .secondary {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 14px;
+        cursor: pointer;
+      }
+      .actions .approve {
+        background: var(--green);
+        color: #fff;
+        border-color: var(--green);
+      }
+      .recovery-codes {
+        background: #f6faf7;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+        font-family: ui-monospace, monospace;
+        line-height: 1.8;
+        overflow-wrap: anywhere;
+      }
+      .secret {
+        font-family: ui-monospace, monospace;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 600px) {
+        main {
+          margin: 16px auto;
+          padding: 0 14px;
+        }
+        .panel {
+          padding: 22px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav class="nav">
+        <a href="/" class="logo">BongoraBD</a>
+        <div class="navlinks">
+          <a href="/">Marketplace</a>
+          <a href="/support-inbox-staging.html">Support inbox</a>
+          <a href="/account-recovery.html">Account recovery</a>
+          <button class="secondary" id="signout" type="button">Sign out</button>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <span class="tag">STAGING ADMIN</span>
+        <h1>Admin Control Center</h1>
+        <p>Seller applications are reviewed here. Enable authenticator MFA before using admin tools.</p>
+        <div class="note">This staging console does not approve live marketplace sellers or send external messages.</div>
+      </section>
+
+      <section class="panel" id="mfaPanel" hidden>
+        <h2>Secure this admin account</h2>
+        <p class="sub">Use an authenticator app. Save the one-time recovery codes somewhere private.</p>
+        <form id="mfaSetup">
+          <div class="field">
+            <label for="setupPassword">Current admin password</label>
+            <input id="setupPassword" name="password" type="password" required autocomplete="current-password" />
+          </div>
+          <button class="primary" type="submit">Generate authenticator secret</button>
+        </form>
+        <div id="mfaEnrollment" hidden>
+          <p>Enter this secret manually in your authenticator app:</p>
+          <p class="secret" id="mfaSecret"></p>
+          <p><a id="authenticatorLink">Open authenticator app</a></p>
+          <form id="mfaEnable">
+            <div class="field">
+              <label for="enablePassword">Current admin password</label>
+              <input id="enablePassword" name="password" type="password" required autocomplete="current-password" />
+            </div>
+            <div class="field">
+              <label for="enableCode">6-digit authenticator code</label>
+              <input id="enableCode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+            </div>
+            <button class="primary" type="submit">Enable MFA</button>
+          </form>
+        </div>
+        <div id="recoveryPanel" hidden>
+          <h3>Save these recovery codes now</h3>
+          <p class="sub">Each code works once. They will not be shown again.</p>
+          <div class="recovery-codes" id="recoveryCodes"></div>
+          <p><a href="/admin-login.html">Continue to admin sign in</a></p>
+        </div>
+        <div class="message" id="mfaMessage" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" id="applicationsPanel">
+        <div class="page-heading">
+          <div>
+            <h2>Seller applications</h2>
+            <p class="sub">Review pending requests and approve eligible sellers.</p>
+          </div>
+          <button class="secondary" id="refreshApplications" type="button">Refresh</button>
+        </div>
+        <div id="applicationMessage" role="status" aria-live="polite">Loading applications…</div>
+        <div class="application-list" id="applicationList"></div>
+      </section>
+
+      <section class="panel" id="storeRequestsPanel">
+        <div class="page-heading">
+          <div>
+            <h2>Store identity requests</h2>
+            <p class="sub">Review seller-requested name, category and description changes before they become public.</p>
+          </div>
+          <button class="secondary" id="refreshStoreRequests" type="button">Refresh requests</button>
+        </div>
+        <div id="storeRequestMessage" role="status" aria-live="polite">Loading store requests…</div>
+        <div class="application-list" id="storeRequestList"></div>
+      </section>
+
+      <section class="panel" id="productsPanel">
+        <div class="page-heading">
+          <div>
+            <h2>Product review</h2>
+            <p class="sub">Approve eligible listings or reject products that do not meet marketplace requirements.</p>
+          </div>
+          <button class="secondary" id="refreshProducts" type="button">Refresh products</button>
+        </div>
+        <div id="productMessage" role="status" aria-live="polite">Loading products…</div>
+        <div class="product-list" id="productList"></div>
+      </section>
+
+      <section class="panel" id="categoriesPanel">
+        <div class="page-heading">
+          <div>
+            <h2>Category management</h2>
+            <p class="sub">Create and organize visible marketplace categories. Category image uploads are unavailable without a media storage provider.</p>
+          </div>
+          <button class="secondary" id="refreshCategories" type="button">Refresh categories</button>
+        </div>
+        <form id="categoryForm">
+          <div class="field">
+            <label for="categoryName">Category name</label>
+            <input id="categoryName" name="name" minlength="2" maxlength="80" required />
+          </div>
+          <div class="field">
+            <label for="categoryDescription">Description</label>
+            <input id="categoryDescription" name="description" maxlength="250" />
+          </div>
+          <div class="field">
+            <label for="categoryIcon">Icon</label>
+            <input id="categoryIcon" name="icon" maxlength="8" />
+          </div>
+          <div class="field">
+            <label for="categoryPosition">Position</label>
+            <input id="categoryPosition" name="position" type="number" min="0" max="9999" step="1" value="100" required />
+          </div>
+          <div class="field">
+            <label for="categoryParent">Parent category</label>
+            <select id="categoryParent" name="parent_id">
+              <option value="">Top-level category</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="categoryVisible">Visibility</label>
+            <select id="categoryVisible" name="visible">
+              <option value="1">Visible</option>
+              <option value="0">Hidden</option>
+            </select>
+          </div>
+          <button class="primary" id="categorySubmit" type="submit">Create category</button>
+          <button class="secondary" id="cancelCategoryEdit" type="button" hidden>Cancel editing</button>
+        </form>
+        <div id="categoryMessage" role="status" aria-live="polite"></div>
+        <div class="application-list" id="categoryList"></div>
+      </section>
+
+      <section class="panel" id="homepageContentPanel">
+        <div class="page-heading">
+          <div>
+            <h2>Homepage content</h2>
+            <p class="sub">Manage homepage text, category visibility/order, featured products and checkout delivery fees.</p>
+          </div>
+          <button class="secondary" id="refreshHomepageContent" type="button">Reload</button>
+        </div>
+        <form id="websiteSettingsForm">
+          <div class="field">
+            <label for="settingHeroTitle">Hero title</label>
+            <input id="settingHeroTitle" name="hero_title" maxlength="250" required />
+          </div>
+          <div class="field">
+            <label for="settingHeroDescription">Hero description</label>
+            <textarea id="settingHeroDescription" name="hero_description" maxlength="500" required></textarea>
+          </div>
+          <div class="field">
+            <label for="settingAnnouncement">Announcement strip</label>
+            <input id="settingAnnouncement" name="announcement" maxlength="250" required />
+          </div>
+          <div class="field">
+            <label for="settingMetaTitle">Homepage meta title</label>
+            <input id="settingMetaTitle" name="homepage_meta_title" maxlength="250" required />
+          </div>
+          <div class="field">
+            <label for="settingMetaDescription">Homepage meta description</label>
+            <textarea id="settingMetaDescription" name="homepage_meta_description" maxlength="250" required></textarea>
+          </div>
+          <div class="field">
+            <label for="settingFeaturedTitle">Featured products title</label>
+            <input id="settingFeaturedTitle" name="featured_title" maxlength="250" required />
+          </div>
+          <div class="field">
+            <label for="settingCategoryTitle">Category section title</label>
+            <input id="settingCategoryTitle" name="category_section_title" maxlength="250" required />
+          </div>
+          <div class="field">
+            <label for="settingHeroButton">Hero button text</label>
+            <input id="settingHeroButton" name="hero_button_text" maxlength="250" required />
+          </div>
+          <div class="field">
+            <label for="settingFeaturedIds">Featured product IDs (comma-separated, maximum 12)</label>
+            <input id="settingFeaturedIds" name="featured_product_ids" maxlength="250" />
+          </div>
+          <div class="field">
+            <label for="settingHiddenCategories">Hidden category names (comma-separated)</label>
+            <input id="settingHiddenCategories" name="hidden_categories" maxlength="250" />
+          </div>
+          <div class="field">
+            <label for="settingCategoryOrder">Category order (comma-separated names)</label>
+            <input id="settingCategoryOrder" name="category_order" maxlength="250" />
+          </div>
+          <div class="field">
+            <label for="settingDhakaShipping">Dhaka delivery fee (paisa)</label>
+            <input id="settingDhakaShipping" name="shipping_dhaka_paisa" type="number" min="0" max="500000" step="1" required />
+          </div>
+          <div class="field">
+            <label for="settingOutsideShipping">Outside Dhaka delivery fee (paisa)</label>
+            <input id="settingOutsideShipping" name="shipping_outside_paisa" type="number" min="0" max="500000" step="1" required />
+          </div>
+          <div class="field">
+            <label for="settingShowCategories">Show categories section</label>
+            <select id="settingShowCategories" name="show_categories">
+              <option value="1">Yes</option>
+              <option value="0">No</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="settingShowFeatured">Show featured products section</label>
+            <select id="settingShowFeatured" name="show_featured">
+              <option value="1">Yes</option>
+              <option value="0">No</option>
+            </select>
+          </div>
+          <button class="primary" type="submit">Save homepage settings</button>
+        </form>
+        <div id="websiteSettingsMessage" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" id="bannersPanel">
+        <div class="page-heading">
+          <div>
+            <h2>Homepage text banners</h2>
+            <p class="sub">Up to eight visible text banners. Images are not stored; banner links must stay on this site.</p>
+          </div>
+          <button class="secondary" id="refreshBanners" type="button">Refresh banners</button>
+        </div>
+        <form id="bannerForm">
+          <input type="hidden" name="id" />
+          <div class="field">
+            <label for="bannerTitle">Title</label>
+            <input id="bannerTitle" name="title" minlength="2" maxlength="120" required />
+          </div>
+          <div class="field">
+            <label for="bannerDescription">Description</label>
+            <textarea id="bannerDescription" name="description" maxlength="500"></textarea>
+          </div>
+          <div class="field">
+            <label for="bannerButtonLabel">Button label</label>
+            <input id="bannerButtonLabel" name="button_label" maxlength="40" value="Shop now" required />
+          </div>
+          <div class="field">
+            <label for="bannerButtonUrl">Local button URL</label>
+            <input id="bannerButtonUrl" name="button_url" maxlength="181" pattern="/[a-zA-Z0-9_/?=&amp;%#.-]{0,180}" value="/products.html" required />
+          </div>
+          <div class="field">
+            <label for="bannerPosition">Position</label>
+            <input id="bannerPosition" name="position" type="number" min="0" max="9999" step="1" value="100" required />
+          </div>
+          <div class="field">
+            <label for="bannerVisible">Visibility</label>
+            <select id="bannerVisible" name="visible">
+              <option value="1">Visible</option>
+              <option value="0">Hidden</option>
+            </select>
+          </div>
+          <button class="primary" id="bannerSubmit" type="submit">Create banner</button>
+          <button class="secondary" id="cancelBannerEdit" type="button" hidden>Cancel editing</button>
+        </form>
+        <div id="bannerMessage" role="status" aria-live="polite"></div>
+        <div class="application-list" id="bannerList"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Add another administrator</h2>
+        <p class="sub">Create a separate admin identity for independent financial review. Share its initial password privately; the new admin must enable MFA.</p>
+        <form id="adminAccount">
+          <div class="field">
+            <label for="newAdminName">Full name</label>
+            <input id="newAdminName" name="fullname" minlength="2" maxlength="100" required />
+          </div>
+          <div class="field">
+            <label for="newAdminEmail">Email</label>
+            <input id="newAdminEmail" name="email" type="email" required autocomplete="email" />
+          </div>
+          <div class="field">
+            <label for="newAdminPassword">Initial password (at least 12 characters)</label>
+            <input id="newAdminPassword" name="password" type="password" minlength="12" maxlength="128" required autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <label for="currentAdminPassword">Your current password</label>
+            <input id="currentAdminPassword" name="current_password" type="password" required autocomplete="current-password" />
+          </div>
+          <button class="primary" type="submit">Create admin account</button>
+        </form>
+        <div class="message" id="adminAccountMessage" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" id="financePanel">
+        <div class="page-heading">
+          <div>
+            <h2>Manual finance</h2>
+            <p class="sub">COD collections and payout confirmations are recorded here; no funds move through the Worker.</p>
+          </div>
+          <button class="secondary" id="refreshFinance" type="button">Refresh finance</button>
+        </div>
+        <div id="financeMessage" role="status" aria-live="polite"></div>
+        <h3>Seller balances (paisa-backed)</h3>
+        <div id="balances"></div>
+        <h3>Delivered COD awaiting collection</h3>
+        <div id="uncollected"></div>
+        <h3>Payout requests</h3>
+        <div id="payouts"></div>
+        <h3>Independent approvals awaiting review</h3>
+        <div id="financialApprovals"></div>
+      </section>
+    </main>
+    <script defer src="/admin-dashboard.js"></script>
+  </body>
+</html>

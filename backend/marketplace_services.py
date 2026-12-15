@@ -228,7 +228,7 @@ def handle_post(h,route,data,connect):
                 if user['role']!='admin':raise Invalid('Admin required',403)
                 if route.endswith('/rate'):
                     rate=integer(data,'commission_bps',0,5000)
-                    if rate!=500:raise Invalid('Official Bongora commission is fixed at 5%',403)
+                    if rate!=500:raise Invalid('Official BongoraBD commission is fixed at 5%',403)
                     db.execute("INSERT INTO website_settings VALUES('commission_bps',?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value",(str(rate),));audit(db,user,'commission_rate_changed',rate)
                 elif route.endswith('/collect'):
                     iid=integer(data,'item_id');reference=text(data,'reference',3,120)

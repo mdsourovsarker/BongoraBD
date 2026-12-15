@@ -11,11 +11,11 @@ import urllib.error
 root = Path(__file__).resolve().parents[1]
 real = root / 'backend/bongora.sqlite3'
 before = hashlib.sha256(real.read_bytes()).hexdigest()
-spec = importlib.util.spec_from_file_location('bongora', root / 'backend/server.py')
+spec = importlib.util.spec_from_file_location('bongorabd', root / 'backend/server.py')
 app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app)
 
-with tempfile.TemporaryDirectory(prefix='bongora-checkout-') as temp:
+with tempfile.TemporaryDirectory(prefix='bongorabd-checkout-') as temp:
     app.DB = Path(temp) / 'test.sqlite3'
     connections = []
     original_connect = app.connect

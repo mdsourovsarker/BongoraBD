@@ -102,6 +102,6 @@
   document.addEventListener("click", (e) => {
     if (e.target.closest('[data-step="0"],[data-next="0"]')) load();
   });
-  document.addEventListener("bongora:product-loaded", load);
+  document.addEventListener("bongorabd:product-loaded", load);
   load();
 })();

@@ -1,4 +1,4 @@
-# Bongora HTTP API reference
+# BongoraBD HTTP API reference
 
 This reference describes the marketplace HTTP API as implemented in the
 current local source tree. It is not a promise of API stability or production
@@ -136,7 +136,7 @@ period has elapsed.
 | `GET /api/products` | Public | None | `200 {"products":[...]}`; approved products, newest first, bounded to 1,000. |
 | `GET /api/product?id={product_id}` | Public | Required integer `id`. | `200 {"product":...}` with approved product, store, images, and variants; an unknown/unapproved product is `{"product":null}`. Invalid ID: `400`. |
 | `GET /api/chatbot/business-info` | Public | None | `200 {"owner":...,"about_url":...}` from verified About content. Returns `503` if verified owner content is unavailable. |
-| `GET /api/chatbot/catalog?q={term}&product_id={id}&limit={n}` | Public | Supply a search `q` (trimmed to 100 chars) or positive `product_id`; `limit` defaults to 5 and must be 1–10. | `200 {"products":[...],"alternatives":[...]}`; only approved catalog content. Invalid request: `400`. |
+| `GET /api/chatbot/catalog?q={term}&product_id={id}&browse={true}&limit={n}` | Public | Supply a search `q` (trimmed to 100 chars), positive `product_id`, or `browse=true` to list approved products; `limit` defaults to 5 and must be 1–10. | `200 {"products":[...],"alternatives":[...]}`; only approved catalog content. Invalid request: `400`. |
 | `GET /api/business/storefront?id={store_id}` | Public | Required `id`; optional `page` (clamped to 1–100,000), `q` (100 chars), `category` (90 chars), `sort` (`new`, `low`, `high`). | `200` with store, up to 24 approved products/page, totals/categories, and public reviews. Missing/unavailable store: `404`. |
 | `GET /api/reviews?type={product\|seller}&id={id}` | Public | `type` defaults to `product`; positive target `id`. | `200` reviews, count, average, and `can_delete` for the current signed-in author/Admin. Invalid or missing target is an error. |
 | `POST /api/reviews/save` | Customer | `target_type` (`product` or `seller`), `target_id`, `rating` (1–5), `body` (5–2,000 chars). | `200`; requires a delivered purchase of the target. Creates/updates the caller's review and audits it. |

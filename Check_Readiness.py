@@ -18,7 +18,7 @@ def inspect(db_path,backup_dir,public_url):
     check('upload_validation_dependency',bool(importlib.util.find_spec('PIL')),'Install requirements.txt for validated image uploads')
     check('invoice_dependencies',all(importlib.util.find_spec(name) for name in ('PIL','reportlab')),'Install requirements-invoice.txt in the deployment environment')
     path=Path(db_path)
-    check('database_exists',path.is_file(),'Existing Bongora database must be provisioned separately from code')
+    check('database_exists',path.is_file(),'Existing BongoraBD database must be provisioned separately from code')
     if path.is_file():
         try:
             with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as db:

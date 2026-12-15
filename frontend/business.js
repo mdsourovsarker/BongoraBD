@@ -65,7 +65,7 @@
       '</h2><p class="subtext">' +
       E(
         store?.about ||
-          "Bongora administration · sellers, orders and commission",
+          "BongoraBD administration · sellers, orders and commission",
       ) +
       "</p></div>" +
       (store
@@ -264,7 +264,7 @@
       "Record actual commission payment",
       '<p class="full-width ui-note">Outstanding ' +
         money(s.commission.due_paisa) +
-        '. Record only money received outside Bongora. Already withheld fees cannot be collected again.</p><label>Amount (BDT)<input name="amount" type="number" min="0.01" max="' +
+        '. Record only money received outside BongoraBD. Already withheld fees cannot be collected again.</p><label>Amount (BDT)<input name="amount" type="number" min="0.01" max="' +
         s.commission.due_paisa / 100 +
         '" step="0.01" required></label><label>Payment date<input name="payment_date" type="date" required value="' +
         new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
@@ -597,7 +597,7 @@
           try {
             const setup = await api("/api/admin-mfa/setup", { password });
             f.innerHTML =
-              '<p class="full-width">Add a time-based account named Bongora in your authenticator. Secret: <code data-no-translate style="overflow-wrap:anywhere">' +
+              '<p class="full-width">Add a time-based account named BongoraBD in your authenticator. Secret: <code data-no-translate style="overflow-wrap:anywhere">' +
               E(setup.secret) +
               '</code></p><label>Current authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}"></label><button class="ui-button" type="submit">Enable MFA</button><p class="ui-note full-width" data-error></p>';
             f.onsubmit = async (ev) => {

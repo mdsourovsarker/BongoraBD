@@ -3,8 +3,8 @@ from pathlib import Path
 import tempfile,shutil,subprocess,os,sqlite3,json,urllib.request,hashlib,sys
 from contextlib import closing
 root=Path(__file__).resolve().parents[1]
-with tempfile.TemporaryDirectory(prefix='bongora-package-check-') as td:
- copy=Path(td)/'Bongora';shutil.copytree(root,copy,ignore=shutil.ignore_patterns('__pycache__','backups'))
+with tempfile.TemporaryDirectory(prefix='bongorabd-package-check-') as td:
+ copy=Path(td)/'BongoraBD';shutil.copytree(root,copy,ignore=shutil.ignore_patterns('__pycache__','backups'))
  for attempt in (1,2):
   proc=subprocess.Popen([sys.executable,'-B',str(copy/'Portable_Check.py')],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,env={**os.environ,'BROWSER':'true'})
   try:

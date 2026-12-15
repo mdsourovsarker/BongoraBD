@@ -21,9 +21,9 @@ class ReleaseTests(MarketplaceTests):
         hist=self.request('/api/workspace/history',user=3)['history'][0]
         self.request('/api/workspace/rollback',{'history_id':hist['id']},user=3)
         self.assertEqual(self.request('/api/workspace/records?kind=keyword')['records'][0]['title'],'বাংলা পণ্য')
-        self.request('/api/workspace/product-seo',{'product_id':1,'title':'বাংলা shirt | Bongora','description':'A safe description'})
+        self.request('/api/workspace/product-seo',{'product_id':1,'title':'বাংলা shirt | BongoraBD','description':'A safe description'})
         page=self.request('/product.html?id=1',user=None,raw=True)
-        self.assertIn('<title>বাংলা shirt | Bongora</title>',page)
+        self.assertIn('<title>বাংলা shirt | BongoraBD</title>',page)
         self.assertIn('name="description" content="A safe description"',page)
         self.assertEqual(page.count('/design-system.css'),1)
         self.assertEqual(page.count('/account-nav.js'),1)
@@ -90,6 +90,11 @@ class ReleaseTests(MarketplaceTests):
         self.assertIn("call :wait_for_marketplace", launcher)
         self.assertIn('start "" "http://127.0.0.1:5500/"', launcher)
         self.assertIn("'http://127.0.0.1:5500/api/version'", launcher)
+        self.assertIn("$page.Content.Contains('chatbot-widget.js')", launcher)
+        self.assertLess(
+            launcher.index('set "BONGORA_CHATBOT_API_URL=http://127.0.0.1:8000"'),
+            launcher.index('start "BongoraBD Marketplace Server"'),
+        )
         setup = (app.ROOT / 'Setup_Bongora.py').read_text(encoding='utf-8')
         self.assertIn('requirements-local.txt', setup)
         self.assertIn('"-m", "venv"', setup)
@@ -134,7 +139,7 @@ class ReleaseTests(MarketplaceTests):
                 ('Useful offer','A clear promotion','banner-test.webp','Shop now','/products.html',2,1,app.now())
             )
         page=self.request('/',user=None,raw=True)
-        self.assertIn('<title>Bongora — বাংলাদেশের অনলাইন মার্কেটপ্লেস</title>',page)
+        self.assertIn('<title>BongoraBD — বাংলাদেশের অনলাইন মার্কেটপ্লেস</title>',page)
         self.assertIn('rel="canonical" href="'+self.base+'/"',page)
         self.assertIn('name="description"',page)
         self.assertEqual(page.count('name="description"'),1)
@@ -142,7 +147,7 @@ class ReleaseTests(MarketplaceTests):
         self.assertIn('id="products" data-home-enabled="true" hidden',page)
         self.assertIn('<article class="product" hidden',page)
         self.assertIn('Useful offer',page)
-        self.assertIn('class="bongora-slide has-image"',page)
+        self.assertIn('class="bongora-slide has-image"', page)
         self.assertIn('src="/uploads/banner-test.webp"',page)
         self.assertNotIn('Banner title',page)
         self.assertNotIn('id="sellers"',page)

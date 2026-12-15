@@ -72,9 +72,19 @@ def access(h, db, user, kind, ref, write=False):
     raise core.Invalid("Invalid attachment context")
 
 
-def handle(h, route, data, connect, images):
+def handle(
+    h,
+    route,
+    data,
+    connect,
+    images,
+    suspend_at_bytes=4 * 1024**3,
+    free_space_reserve_bytes=512 * 1024**2,
+):
     if not route.startswith("/api/private-files/"):
         return False
+    import storage_usage
+
     directory = Path(images).parent / "private"
     try:
         with connect() as db:
@@ -89,6 +99,7 @@ def handle(h, route, data, connect, images):
                         raise core.Invalid(
                             "Seller or primary administrator required", 403
                         )
+                    storage_usage.record(db, "private_read")
                     page = int(q.get("page", ["1"])[0])
                     status = q.get("status", [""])[0]
                     if not 1 <= page <= 100000 or status not in (
@@ -155,11 +166,12 @@ def handle(h, route, data, connect, images):
                                 "Private media key unavailable or file authentication failed",
                                 503,
                             )
+                        storage_usage.record(db, "private_read", len(raw))
                         h.send_response(200)
                         h.send_header("Content-Type", "image/webp")
                         h.send_header(
                             "Content-Disposition",
-                            'attachment; filename="bongora-private-'
+                            'attachment; filename="bongorabd-private-'
                             + str(fid)
                             + '.webp"',
                         )
@@ -173,6 +185,7 @@ def handle(h, route, data, connect, images):
                     kind = q.get("kind", [""])[0]
                     ref = int(q.get("reference_id", ["0"])[0])
                     access(h, db, user, kind, ref)
+                    storage_usage.record(db, "private_read")
                     can_upload = True
                     try:
                         access(h, db, user, kind, ref, True)
@@ -273,6 +286,12 @@ def handle(h, route, data, connect, images):
                             "Only the uploader can remove this attachment", 403
                         )
                     access(h, db, user, file["kind"], file["reference_id"], True)
+                    path = directory / file["storage_name"]
+                    storage_usage.record(
+                        db,
+                        "private_delete",
+                        path.stat().st_size if path.is_file() else 0,
+                    )
                     db.execute(
                         "UPDATE private_files SET status='deleted' WHERE id=?", (fid,)
                     )
@@ -310,17 +329,33 @@ def handle(h, route, data, connect, images):
                         raise core.Invalid(
                             "Private media encryption is not configured correctly", 503
                         )
-                    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    try:
+                        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+                        storage_usage.assert_upload_capacity(
+                            images,
+                            directory,
+                            len(stored),
+                            suspend_at_bytes=suspend_at_bytes,
+                            free_space_reserve_bytes=free_space_reserve_bytes,
+                            target_directory=directory,
+                        )
+                    except storage_usage.UploadSuspended as error:
+                        raise core.Invalid(str(error), 409) from error
+                    except OSError as error:
+                        raise core.Invalid(
+                            "Private media storage is unavailable.", 503
+                        ) from error
                     name = secrets.token_hex(24) + "." + ext
                     path = directory / name
-                    with path.open("xb") as file:
-                        file.write(stored)
                     try:
+                        with path.open("xb") as file:
+                            file.write(stored)
                         os.chmod(path, 0o600)
                         fid = db.execute(
                             "INSERT INTO private_files(owner_id,kind,reference_id,storage_name,bytes,created_at) VALUES(?,?,?,?,?,?)",
                             (user["id"], kind, ref, name, len(raw), core.now()),
                         ).lastrowid
+                        storage_usage.record(db, "private_upload", len(stored))
                     except BaseException:
                         path.unlink(missing_ok=True)
                         raise

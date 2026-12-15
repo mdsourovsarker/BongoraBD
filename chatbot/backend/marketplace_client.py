@@ -18,7 +18,7 @@ class MarketplaceCatalog:
     def _get_json(self, url: str) -> object:
         request = Request(
             url,
-            headers={"Accept": "application/json", "User-Agent": "BongoraChatbot/1.0"},
+            headers={"Accept": "application/json", "User-Agent": "BongoraBDChatbot/1.0"},
         )
         try:
             with urlopen(request, timeout=self.timeout_seconds) as response:
@@ -32,15 +32,8 @@ class MarketplaceCatalog:
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
             raise CatalogUnavailable("Marketplace response was invalid") from error
 
-    def search(self, query: str, product_id: int | None = None) -> dict[str, list[dict]]:
-        parameters = {"limit": 4}
-        if product_id is not None:
-            parameters["product_id"] = product_id
-        else:
-            parameters["q"] = query[:100]
-        payload = self._get_json(
-            f"{self.base_url}/api/chatbot/catalog?{urlencode(parameters)}"
-        )
+    def _catalog_response(self, url: str) -> dict[str, list[dict]]:
+        payload = self._get_json(url)
         if (
             not isinstance(payload, dict)
             or not isinstance(payload.get("products"), list)
@@ -51,6 +44,22 @@ class MarketplaceCatalog:
             "products": payload["products"][:4],
             "alternatives": payload.get("alternatives", [])[:3],
         }
+
+    def search(self, query: str, product_id: int | None = None) -> dict[str, list[dict]]:
+        parameters = {"limit": 4}
+        if product_id is not None:
+            parameters["product_id"] = product_id
+        else:
+            parameters["q"] = query[:100]
+        return self._catalog_response(
+            f"{self.base_url}/api/chatbot/catalog?{urlencode(parameters)}"
+        )
+
+    def browse(self) -> dict[str, list[dict]]:
+        parameters = urlencode({"limit": 4, "browse": "true"})
+        return self._catalog_response(
+            f"{self.base_url}/api/chatbot/catalog?{parameters}"
+        )
 
     def business_info(self) -> dict[str, str]:
         payload = self._get_json(f"{self.base_url}/api/chatbot/business-info")

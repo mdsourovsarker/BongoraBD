@@ -24,7 +24,7 @@ from .rule_repository import RuleRepository
 
 app = FastAPI(title=f"{settings.brand_name} Chatbot")
 
-logger = logging.getLogger("bongora")
+logger = logging.getLogger("bongorabd")
 
 rate_windows: dict[str, deque[float]] = defaultdict(deque)
 RATE_LIMIT_REQUESTS = 60
@@ -223,7 +223,8 @@ def collection_link_request(
     message: str,
     context: list[dict[str, object]],
 ) -> bool:
-    normalized = re.sub(r"\s+", " ", message.lower()).strip(" \t\r\n?!.,")
+    normalized = re.sub(r"[^\w\s]+", " ", message.lower())
+    normalized = re.sub(r"\s+", " ", normalized).strip()
     collection_terms = (
         "collection",
         "catalog",
@@ -239,7 +240,18 @@ def collection_link_request(
         "ক্যাটালগ",
         "কালেকশন",
     )
-    if any(term in normalized for term in collection_terms):
+    collection_patterns = (
+        r"\b(?:what|which)\s+(?:kind of\s+)?(?:products?|items?)\b",
+        r"\bwhat\s+do\s+you\s+(?:sell|have)\b",
+        r"\bshow\s+(?:me\s+)?(?:all\s+)?(?:products?|items?)\b",
+        r"\b(?:ki ki|kon kon)\s+(?:products?|items?)\b",
+        r"\b(?:sob|shob|sokol)\s+(?:products?|items?)\b",
+        r"\b(?:products?|items?)\s+(?:list|gulo|gula)\b",
+        r"(?:কি কি|কী কী|কোন কোন)\s+(?:পণ্য|প্রোডাক্ট|আইটেম|products?|items?)",
+    )
+    if any(term in normalized for term in collection_terms) or any(
+        re.search(pattern, normalized) for pattern in collection_patterns
+    ):
         return True
 
     affirmative = {
@@ -282,18 +294,51 @@ def collection_link_request(
 
 def owner_reply(owner: str, language: str) -> str:
     if language == "bn":
-        return f"Bongora ওয়েবসাইটের মালিক {owner}। আরও তথ্য About পেজে পাবেন।"
+        return f"BongoraBD ওয়েবসাইটের মালিক {owner}। আরও তথ্য About পেজে পাবেন।"
     if language == "banglish":
-        return f"Bongora website-er malik {owner}. Aro totho About page-e paben."
-    return f"Bongora's website owner is {owner}. You can read more on the About page."
+        return f"BongoraBD website-er malik {owner}. Aro totho About page-e paben."
+    return f"BongoraBD's website owner is {owner}. You can read more on the About page."
 
 
-def collection_link_reply(language: str) -> tuple[str, str]:
+def collection_link_reply(
+    language: str,
+    products_available: bool = True,
+) -> tuple[str, str]:
+    if not products_available:
+        if language == "bn":
+            return (
+                "এই মুহূর্তে অনুমোদিত ক্যাটালগে কোনো পণ্য তালিকাভুক্ত নেই। "
+                "নতুন পণ্য অনুমোদিত হলে এখানে দেখতে পাবেন।",
+                "সব পণ্য দেখুন",
+            )
+        if language == "banglish":
+            return (
+                "Ekhon BongoraBD-r approved catalog-e kono product list kora nei. "
+                "Notun product approve hole ekhane dekhte parben.",
+                "সব পণ্য দেখুন",
+            )
+        return (
+            "There are no approved products listed in the catalog right now. "
+            "New listings will appear here after they are approved.",
+            "Browse all products",
+        )
     if language == "bn":
-        return "অবশ্যই—সব পণ্য এখানে দেখতে পারেন।", "সব পণ্য দেখুন"
+        return (
+            "অবশ্যই। নিচে অনুমোদিত ক্যাটালগ থেকে কয়েকটি পণ্য দেখুন। "
+            "সব পণ্য দেখতে নিচের লিংকে চাপ দিন।",
+            "সব পণ্য দেখুন",
+        )
     if language == "banglish":
-        return "Obosshoi—sob product ekhane dekhte paren.", "সব পণ্য দেখুন"
-    return "Of course—you can browse all products here.", "Browse all products"
+        return (
+            "Obosshoi. Niche approved catalog theke kichu product dekhun. "
+            "Sob product dekhte nicher link-e tap korun.",
+            "সব পণ্য দেখুন",
+        )
+    return (
+        "Sure. Here are a few products from the approved catalog. "
+        "Use the link below to browse all products.",
+        "Browse all products",
+    )
 
 
 def catalog_product(product: object) -> bool:
@@ -447,7 +492,7 @@ def send_chat_message(payload: ChatRequest, request: Request):
                         "label": (
                             "About পেজ দেখুন"
                             if language != "en"
-                            else "About Bongora"
+                            else "About BongoraBD"
                         ),
                         "url": marketplace_catalog.base_url
                         + "/info.html?topic=about",
@@ -466,20 +511,37 @@ def send_chat_message(payload: ChatRequest, request: Request):
             language = ai_brain.detect_language(message)
             role = ai_brain.route_role(payload.page_path, payload.default_role)
             sentiment = ai_brain.detect_sentiment(message)
-            reply, link_label = collection_link_reply(language)
-            response_links = [
-                {
-                    "label": link_label,
-                    "url": marketplace_catalog.base_url + "/products.html",
-                }
-            ]
+            try:
+                catalog = marketplace_catalog.browse()
+                catalog_products = catalog["products"]
+                if not all(catalog_product(item) for item in catalog_products):
+                    raise CatalogUnavailable("Marketplace product data was invalid")
+            except CatalogUnavailable as error:
+                logger.warning("Verified product list unavailable: %s", error)
+                catalog_status = "unavailable"
+                reply = catalog_unavailable_reply(language)
+                provider = "fallback"
+            else:
+                catalog_status = "grounded"
+                reply, link_label = collection_link_reply(
+                    language,
+                    products_available=bool(catalog_products),
+                )
+                if catalog_products:
+                    response_links = [
+                        {
+                            "label": link_label,
+                            "url": marketplace_catalog.base_url + "/products.html",
+                        }
+                    ]
+                provider = "marketplace"
             ai_result = AIResult(
                 reply=reply,
                 language=language,
                 intent="catalog_navigation",
                 role=role,
                 sentiment=sentiment,
-                provider="marketplace",
+                provider=provider,
             )
         else:
             intent = ai_brain.detect_intent(message)

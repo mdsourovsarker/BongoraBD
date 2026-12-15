@@ -34,5 +34,5 @@
     }
   }
   paint();
-  document.addEventListener("bongora:language", paint);
+  document.addEventListener("bongorabd:language", paint);
 })();

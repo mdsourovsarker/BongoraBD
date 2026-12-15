@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Bongora encrypted backup
+Description=Daily BongoraBD encrypted backup
 [Timer]
 OnCalendar=*-*-* 03:00:00
 Persistent=true

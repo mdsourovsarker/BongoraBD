@@ -32,7 +32,7 @@
       box.replaceWith(fresh);
       box = fresh;
       expand();
-      document.dispatchEvent(new CustomEvent("bongora:catalogue-updated"));
+      document.dispatchEvent(new CustomEvent("bongorabd:catalogue-updated"));
       if (push)
         history.pushState(
           {},

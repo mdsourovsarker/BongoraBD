@@ -1,6 +1,6 @@
 # MASTER PROJECT STATUS
 
-Project: Bongora multivendor e-commerce marketplace
+Project: BongoraBD multivendor e-commerce marketplace
 Version: 0.22.0
 Roadmap audit baseline: 2026-11-18
 Current execution checkpoint: 2026-12-01
@@ -54,7 +54,7 @@ Repository: `sourovtest/MulitvendorEcommercesite`, branch `main`
 
 ## Project overview and audited architecture
 
-Bongora is an existing local-first marketplace for independent sellers and
+BongoraBD is an existing local-first marketplace for independent sellers and
 customers in Bangladesh. It is not a replacement demo or a production-approved
 deployment.
 

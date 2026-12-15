@@ -793,7 +793,7 @@
           ? `স্টকে আছে${Number.isInteger(product.available_stock) ? ` · ${product.available_stock}টি` : ""}`
           : "এই মুহূর্তে স্টক-আউট";
         const seller = document.createElement("p");
-        seller.textContent = `বিক্রেতা: ${String(product.store_name || "Bongora")}`;
+        seller.textContent = `বিক্রেতা: ${String(product.store_name || "BongoraBD")}`;
         const link = document.createElement("a");
         link.href = `${marketplaceBaseUrl}/product.html?id=${encodeURIComponent(product.id)}`;
         link.textContent = "পণ্য দেখুন";
@@ -1070,7 +1070,7 @@
       addMessage(
         result.recipient === "seller"
           ? "আপনার বার্তাটি সংশ্লিষ্ট বিক্রেতার কাছে পাঠানো হয়েছে। এখানেই উত্তর পেলে দেখতে পারবেন।"
-          : "আপনার বার্তাটি Bongora সহায়তা দলে পাঠানো হয়েছে। এখানেই উত্তর পেলে দেখতে পারবেন।",
+          : "আপনার বার্তাটি BongoraBD সহায়তা দলে পাঠানো হয়েছে। এখানেই উত্তর পেলে দেখতে পারবেন।",
         "assistant",
       );
       setConnection("মানব সহায়তা দলের সঙ্গে সংযুক্ত", "online");

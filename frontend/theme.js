@@ -42,7 +42,7 @@
         console.warn("Could not save the theme preference.", error);
       }
       applyTheme(next);
-      window.dispatchEvent(new CustomEvent("bongora:theme", { detail: next }));
+      window.dispatchEvent(new CustomEvent("bongorabd:theme", { detail: next }));
     });
     const host = document.querySelector(
       ".b-nav .navright, .topbar .account, .utility-header nav, .market-header nav, .site-header nav",

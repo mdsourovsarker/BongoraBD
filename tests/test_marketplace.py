@@ -24,7 +24,7 @@ class MarketplaceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):cls.password=app.make_password('test-password-12345')
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory(prefix='bongora-marketplace-')
+        self.temp=tempfile.TemporaryDirectory(prefix='bongorabd-marketplace-')
         app.DB=Path(self.temp.name)/'test.sqlite3';app.IMAGES=Path(self.temp.name)/'uploads';app.SETUP_KEY_FILE=Path(self.temp.name)/'key.txt'
         app.init_db()
         self.cookies={}
@@ -103,6 +103,9 @@ class MarketplaceTests(unittest.TestCase):
         self.assertTrue(product['available'])
         self.assertEqual(product['available_stock'],20)
         self.assertEqual(product['variants'][0]['stock'],20)
+        browse=self.request('/api/chatbot/catalog?browse=true&limit=4',user=None)
+        self.assertIn(1,[item['id'] for item in browse['products']])
+        self.assertLessEqual(len(browse['products']),4)
         with app.connect() as db:
             db.execute("UPDATE product_variants SET stock=20,active=0 WHERE product_id=1")
         inactive_variant=self.request('/api/chatbot/catalog?product_id=1',user=None)

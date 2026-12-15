@@ -4,10 +4,10 @@
 setup key বা secrets নেই। বিদ্যমান প্রকল্পের ওপর Safe Update করুন। পুরোনো ফোল্ডার
 মুছে এই ZIP বসাবেন না। মূল আপলোড করা ZIP আলাদা recovery copy হিসেবে রাখুন।
 
-1. Bongora server বন্ধ করুন। প্রকল্পের বর্তমান পুরো ফোল্ডারের একটি আলাদা backup নিন।
+1. BongoraBD server বন্ধ করুন। প্রকল্পের বর্তমান পুরো ফোল্ডারের একটি আলাদা backup নিন।
 2. ZIP রাখুন: `C:\Users\ELAEL-Teacher\Downloads\Bongora_0.11.0_Update.zip`
 3. ZIP-টি Downloads-এর একটি আলাদা ফোল্ডারে extract করুন। সেখানকার শুধু
-   `Bongora\Safe_Update.py` কপি করে বর্তমান প্রকল্পের `Safe_Update.py` আপডেট করুন।
+   `BongoraBD\Safe_Update.py` কপি করে বর্তমান প্রকল্পের `Safe_Update.py` আপডেট করুন।
    আগে পুরোনো updater-এর কপি রাখুন। এই ধাপ প্রয়োজন, কারণ পুরোনো updater `.cjs`
    test source গ্রহণ করে না। নতুন updater অতিরিক্ত শুধু ওই extension অনুমোদন করে।
 4. Command Prompt-এ চালান:

@@ -1,4 +1,4 @@
-# Bongora changelog
+# BongoraBD changelog
 
 ## V0.10.0 — Permissions, Safe Recovery and Marketplace Operations
 - Deny pending sellers access to orders and privileged APIs; enforce object ownership.
@@ -78,7 +78,7 @@
 
 ## V0.8.4 — Customer Support Navigation
 - Visible homepage and customer-page support shortcuts.
-- Support deep-link auto-opens authenticated Bongora Support conversation.
+- Support deep-link auto-opens authenticated BongoraBD Support conversation.
 - Clarified recovery of missing seller products requires original database backup.
 
 ## V0.8.8 — Advanced Product Studio

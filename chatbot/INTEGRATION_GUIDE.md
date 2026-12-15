@@ -1,6 +1,6 @@
-# Bongora Widget Integration
+# BongoraBD Widget Integration
 
-## Integrate with the Bongora marketplace
+## Integrate with the BongoraBD marketplace
 
 The marketplace can load this widget on public product and customer pages. The
 widget is served locally by the marketplace, while chat requests go to this
@@ -27,7 +27,7 @@ startup methods, configure the API origin as below.
 3. Restart both applications. Verify the marketplace page loads
    `/chatbot-widget.js`, the chatbot `/health` endpoint is reachable, a
    product question returns a catalog-backed card, and a signed-in test
-   customer can hand off to the correct seller or Bongora support inbox.
+   customer can hand off to the correct seller or BongoraBD support inbox.
 
 Production API origins must use HTTPS. The marketplace Content Security Policy
 allows connections only to the configured chatbot API origin. The chatbot
@@ -39,7 +39,7 @@ private seller data, or order history.
 The human-handoff request is sent directly from the signed-in browser to the
 marketplace on the same origin. The marketplace verifies the customer session
 and product ownership, then creates or reuses the appropriate private seller
-or Bongora support conversation. Only a short recent chat summary and verified
+or BongoraBD support conversation. Only a short recent chat summary and verified
 product context are passed; existing AI/MySQL messages are not migrated or
 made visible to sellers. Formal refund/dispute approvals remain structured
 marketplace cases and are not approved by a chat reply.
@@ -55,8 +55,8 @@ with a safe fallback.
 
 ```html
 <script
-  src="https://your-bongora-host.example/frontend/widget.js"
-  data-api-url="https://api.bongora.example"
+  src="https://your-bongorabd-host.example/frontend/widget.js"
+  data-api-url="https://api.bongorabd.example"
   defer
 ></script>
 ```

@@ -4,7 +4,7 @@ from pathlib import Path
 from contextlib import closing
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'backend'))
 source=ROOT/'backend/bongora.sqlite3';before=hashlib.sha256(source.read_bytes()).hexdigest()
-with tempfile.TemporaryDirectory(prefix='bongora-schema-015-') as td:
+with tempfile.TemporaryDirectory(prefix='bongorabd-schema-015-') as td:
  copy=Path(td)/'copy.sqlite3'
  with closing(sqlite3.connect(source.resolve().as_uri()+'?mode=ro',uri=True)) as old,closing(sqlite3.connect(copy)) as new:old.backup(new)
  spec=importlib.util.spec_from_file_location('schema_audit',ROOT/'backend/server.py');app=importlib.util.module_from_spec(spec);spec.loader.exec_module(app);app.DB=copy;app.init_db();app.init_db()

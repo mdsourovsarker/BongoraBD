@@ -1,4 +1,4 @@
-"""Portable local launcher for the user's existing private Bongora snapshot."""
+"""Portable local launcher for the user's existing private BongoraBD snapshot."""
 import os
 from pathlib import Path
 import sys
@@ -22,7 +22,7 @@ def main():
         import sqlite3
         from contextlib import closing
         print('Checking existing database on a copy before startup...',flush=True)
-        with tempfile.TemporaryDirectory(prefix='bongora-portable-') as td:
+        with tempfile.TemporaryDirectory(prefix='bongorabd-portable-') as td:
             copy=Path(td)/'check.sqlite3'
             with closing(sqlite3.connect(app.DB.resolve().as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(copy)) as dst:src.backup(dst)
             migrate(copy)

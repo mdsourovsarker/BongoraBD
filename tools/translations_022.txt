@@ -51,7 +51,7 @@ Refresh catalogue ideas	ক্যাটালগের ধারণা হাল
 Refresh technical audits	টেকনিক্যাল অডিট হালনাগাদ	तकनीकी जाँच ताज़ा करें	تحديث التدقيق التقني
 Refund threshold (BDT)	অর্থ ফেরতের সীমা (টাকা)	धनवापसी सीमा (BDT)	حد الاسترداد (تاكا)
 Rejected	প্রত্যাখ্যাত	अस्वीकृत	مرفوض
-Return to Bongora	Bongora-তে ফিরুন	Bongora पर लौटें	العودة إلى Bongora
+Return to BongoraBD	BongoraBD-তে ফিরুন	BongoraBD पर लौटें	العودة إلى BongoraBD
 Review up to 100 active sessions. Older sessions may have no device information.	সর্বোচ্চ ১০০টি সক্রিয় সেশন দেখুন। পুরোনো সেশনে ডিভাইসের তথ্য নাও থাকতে পারে।	अधिकतम 100 सक्रिय सत्र देखें। पुराने सत्रों में डिवाइस की जानकारी नहीं हो सकती।	راجع حتى 100 جلسة نشطة. قد لا تتوفر معلومات الجهاز للجلسات القديمة.
 Run local technical audit	লোকাল টেকনিক্যাল অডিট চালান	स्थानीय तकनीकी जाँच चलाएँ	تشغيل التدقيق التقني المحلي
 Save analytics preference	বিশ্লেষণের পছন্দ সংরক্ষণ	विश्लेषण की पसंद सहेजें	حفظ تفضيلات التحليلات

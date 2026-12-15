@@ -16,7 +16,7 @@ def restore(archive):
     safe.ensure_offline()
     with safe.project_lock(ROOT), zipfile.ZipFile(
         archive
-    ) as z, tempfile.TemporaryDirectory(prefix="bongora-restore-") as td:
+    ) as z, tempfile.TemporaryDirectory(prefix="bongorabd-restore-") as td:
         stage = Path(td)
         seen = set()
         total = 0
@@ -70,7 +70,7 @@ def restore(archive):
                 )
             }
             if not {"users", "products", "orders"}.issubset(tables):
-                raise ValueError("Not a Bongora database")
+                raise ValueError("Not a BongoraBD database")
             image_names = []
             for table in (
                 "products",

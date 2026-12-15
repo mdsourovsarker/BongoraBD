@@ -3,28 +3,28 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>First-Time Admin Setup | Bongora</title>
+    <title>First-Time Admin Setup | BongoraBD</title>
     <link rel="stylesheet" href="auth.css" />
   </head>
   <body>
     <header>
       <nav class="nav">
-        <a href="index.html" class="logo">Bongora</a>
+        <a href="index.html" class="logo">BongoraBD</a>
         <div class="navlinks"><a href="index.html">← Homepage</a></div>
       </nav>
     </header>
     <main>
       <section class="intro">
         <span class="tag">ONE-TIME SETUP</span>
-        <h1>Bongora Admin তৈরি করুন</h1>
+        <h1>BongoraBD Admin তৈরি করুন</h1>
         <p>
-          এটি শুধু প্রথমবার আপনার কম্পিউটারে চালানোর জন্য। Admin তৈরি হলে Setup
-          বন্ধ হয়ে যাবে।
+          এটি staging Worker-এর প্রথম Admin account তৈরির জন্য। Account তৈরি
+          হলে one-time setup স্থায়ীভাবে বন্ধ হয়ে যাবে।
         </p>
         <div class="note">
-          Setup Key দেখতে Bongora ফোল্ডারের
-          <b>backend → admin_setup_key.txt</b> ফাইল খুলুন। এই Key বা Password
-          কাউকে পাঠাবেন না।
+          Owner-কে Cloudflare Worker secret
+          <b>ADMIN_BOOTSTRAP_TOKEN</b> configure করতে হবে। Secret-এর মানটি
+          Setup Key ঘরে দিন; এটি source code, GitHub বা chat-এ রাখবেন না।
         </div>
       </section>
       <section class="panel">
@@ -75,7 +75,7 @@
             />
           </div>
           <div class="field">
-            <label for="setup_key">Setup Key</label
+            <label for="setup_key">Worker Bootstrap Token</label
             ><input
               id="setup_key"
               name="setup_key"

@@ -1,5 +1,5 @@
 [Unit]
-Description=Bongora verified encrypted backup copy
+Description=BongoraBD verified encrypted backup copy
 [Service]
 Type=oneshot
 User=bongora

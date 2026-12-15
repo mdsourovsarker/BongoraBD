@@ -1,2 +1,2 @@
-# Local Bongora marketplace runtime. Python 3.12 is the tested runtime.
+# Local BongoraBD marketplace runtime. Python 3.12 is the tested runtime.
 Pillow==13.0.0

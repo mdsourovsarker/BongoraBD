@@ -2,7 +2,7 @@
 
 এই source ZIP-এ কোনো existing customer database/uploads/secrets নেই। Fresh install-এ empty local DB তৈরি হবে; পুরোনো business data মুছে যাবে না কারণ সেটি এই ZIP-এ নেই। Existing working folder-এ সরাসরি extract করবেন না।
 
-Fresh new folder-এ Bongora extract করুন। Python3.12 tested। CMD/terminal:
+Fresh new folder-এ BongoraBD extract করুন। Python3.12 tested। CMD/terminal:
 
 ```bat
 cd /d "C:\Users\ELAEL-Teacher\Downloads\Bongora"

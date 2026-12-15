@@ -382,7 +382,7 @@ function exportDashboard() {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `bongora-dashboard-${insightData.range.from}-to-${insightData.range.to}.csv`;
+  anchor.download = `bongorabd-dashboard-${insightData.range.from}-to-${insightData.range.to}.csv`;
   anchor.click();
   URL.revokeObjectURL(url);
 }

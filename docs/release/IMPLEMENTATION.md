@@ -1,7 +1,7 @@
-# Bongora 0.11.0 — verified development release
+# BongoraBD 0.11.0 — verified development release
 
 > Historical 0.11.0 release report; this is not the current implementation
-> status. For Bongora 0.22.0, use the [current scope and status](./022/SCOPE_STATUS_BN.md),
+> status. For BongoraBD 0.22.0, use the [current scope and status](./022/SCOPE_STATUS_BN.md),
 > [security audit](./022/SECURITY_AUDIT_BN.md), and
 > [test results](./022/TEST_RESULTS_BN.md). Keep this report as a historical
 > baseline only.

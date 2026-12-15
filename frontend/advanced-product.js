@@ -78,7 +78,7 @@ async function reload() {
     "Public product code: " + (product.product_code || "Not assigned");
   gallery();
   variantTable();
-  document.dispatchEvent(new Event("bongora:product-loaded"));
+  document.dispatchEvent(new Event("bongorabd:product-loaded"));
 }
 function gallery() {
   $("#gallery").innerHTML = images.length
@@ -397,11 +397,11 @@ function renderLivePreview() {
     quality === 100
       ? "✓ Essential listing information is complete."
       : "Tip: Add a clear title, category, price, 30+ character description, stock and a product image.";
-  $("#seoTitle").textContent = (d.name || "Your product title") + " | Bongora";
+  $("#seoTitle").textContent = (d.name || "Your product title") + " | BongoraBD";
   $("#seoDescription").textContent = (
     d.short_description ||
     d.description ||
-    "Product details and price on Bongora."
+    "Product details and price on BongoraBD."
   ).slice(0, 155);
 }
 document.querySelectorAll("[data-preview-mode]").forEach((b) =>

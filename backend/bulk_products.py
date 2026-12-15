@@ -158,7 +158,7 @@ def parse(data):
             headers
         )
     ):
-        raise core.Invalid("Unexpected columns; use the Bongora template")
+        raise core.Invalid("Unexpected columns; use the BongoraBD template")
     result = []
     for line, row in enumerate(rows[1:], 2):
         if not any(str(v).strip() for v in row):
@@ -348,7 +348,7 @@ def handle(h, route, data, connect):
                 )
                 h.send_header(
                     "Content-Disposition",
-                    'attachment; filename="bongora-products.xlsx"',
+                    'attachment; filename="bongorabd-products.xlsx"',
                 )
                 h.send_header("Cache-Control", "no-store")
                 h.send_header("Content-Length", str(len(raw)))

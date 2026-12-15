@@ -17,7 +17,7 @@
       skip.textContent = labels[language] || labels.en;
     };
     setLabel(document.documentElement.lang.split("-")[0]);
-    document.addEventListener("bongora:language", (event) => {
+    document.addEventListener("bongorabd:language", (event) => {
       setLabel(event.detail.lang);
     });
     document.body.prepend(skip);

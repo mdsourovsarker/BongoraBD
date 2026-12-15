@@ -1,4 +1,4 @@
-# Bongora Final Local QA Report
+# BongoraBD Final Local QA Report
 
 Date: 2026-11-21
 
@@ -24,7 +24,7 @@ Date: 2026-11-21
 
 - HTTPS certificate/domain verification requires production or staging infrastructure.
 - The external staging website was not available for end-to-end integration.
-- Production conflict and deployment approval require the real Bongora host.
+- Production conflict and deployment approval require the real BongoraBD host.
 - Final user/organization production sign-off is pending.
 
 ## Known Limitations

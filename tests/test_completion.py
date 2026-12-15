@@ -64,6 +64,53 @@ class CompletionTests(AccountSecurityTests):
   self.assertEqual(sum(path.stat().st_size for path in files),quota)
   self.assertEqual(len(files),2+len(variants))
   with app.connect() as db:self.assertEqual(db.execute("SELECT count(*) FROM identity_media_history WHERE owner_type='user' AND owner_id=1 AND kind='avatar'").fetchone()[0],1)
+ def test_local_storage_usage_is_admin_only_and_counts_public_reads(self):
+  import base64,io,urllib.request
+  from PIL import Image
+  image=io.BytesIO();Image.new('RGB',(32,32),(40,120,150)).save(image,'JPEG')
+  encoded=base64.b64encode(image.getvalue()).decode()
+  self.request('/api/experience/media',{'kind':'avatar','image_base64':encoded},user=1)
+  self.request('/api/admin/storage-usage',user=2,status=403)
+  with app.connect() as db:
+   filename=db.execute('SELECT avatar FROM profile_media WHERE user_id=1').fetchone()[0]
+  req=urllib.request.Request(self.base+'/uploads/'+filename,headers={'Origin':self.base})
+  with urllib.request.urlopen(req) as response:
+   self.assertEqual(response.status,200)
+   self.assertGreater(len(response.read()),0)
+  report=self.request('/api/admin/storage-usage',user=3)
+  self.assertEqual(report['provider'],'local_filesystem')
+  self.assertEqual(report['monthly_operations']['public_upload']['requests'],1)
+  self.assertEqual(report['monthly_operations']['public_read']['requests'],1)
+  self.assertGreater(report['monthly_operations']['public_read']['bytes'],0)
+  self.assertNotIn('path',report)
+ def test_local_storage_limit_suspends_uploads_without_writing(self):
+  import base64,io
+  from PIL import Image
+  from unittest.mock import patch
+  app.IMAGES.mkdir(parents=True,exist_ok=True)
+  sentinel=app.IMAGES/('f'*32+'.webp');sentinel.write_bytes(b'x'*100)
+  before=set(path.name for path in app.IMAGES.iterdir())
+  image=io.BytesIO();Image.new('RGB',(32,32),(40,120,150)).save(image,'JPEG')
+  encoded=base64.b64encode(image.getvalue()).decode()
+  with patch.object(app,'LOCAL_STORAGE_UPLOAD_SUSPEND_BYTES',100):
+   self.request('/api/experience/media',{'kind':'avatar','image_base64':encoded},user=1,status=409)
+   report=self.request('/api/admin/storage-usage',user=3)
+  self.assertTrue(report['uploads_suspended'])
+  self.assertEqual(report['suspension_reason'],'local_storage_limit')
+  self.assertEqual(set(path.name for path in app.IMAGES.iterdir()),before)
+ def test_local_storage_disk_reserve_suspends_uploads_without_writing(self):
+  import base64,io,storage_usage
+  from types import SimpleNamespace
+  from PIL import Image
+  from unittest.mock import patch
+  app.IMAGES.mkdir(parents=True,exist_ok=True)
+  before=set(path.name for path in app.IMAGES.iterdir())
+  image=io.BytesIO();Image.new('RGB',(32,32),(40,120,150)).save(image,'JPEG')
+  encoded=base64.b64encode(image.getvalue()).decode()
+  disk=SimpleNamespace(free=app.LOCAL_STORAGE_FREE_SPACE_RESERVE_BYTES)
+  with patch.object(storage_usage,'disk_usage',return_value=disk):
+   self.request('/api/experience/media',{'kind':'avatar','image_base64':encoded},user=1,status=409)
+  self.assertEqual(set(path.name for path in app.IMAGES.iterdir()),before)
  def test_reauth_account_limit_is_persistent(self):
   for _ in range(5):self.request('/api/account/reauth',{'password':'wrong'},user=3,status=403)
   app.init_db()
@@ -194,14 +241,14 @@ class CompletionTests(AccountSecurityTests):
   uid=self.employee('co_admin');self.request('/api/security/overview',user=uid,status=403)
  def test_category_metadata_is_unique_escaped_versioned_and_rollback_safe(self):
   rows=self.request('/api/workspace/tools/categories',user=3)['categories'];row=next(r for r in rows if r['name']=='Fashion & Clothing')
-  before=self.request('/category.html?cat=Fashion+%26+Clothing',user=None,raw=True);self.assertIn('<title>Fashion &amp; Clothing | Bongora</title>',before)
-  data={'category_id':row['id'],'revision':0,'title':'Fashion guide <safe>','description':'Carefully selected clothing from Bongora sellers.'}
+  before=self.request('/category.html?cat=Fashion+%26+Clothing',user=None,raw=True);self.assertIn('<title>Fashion &amp; Clothing | BongoraBD</title>',before)
+  data={'category_id':row['id'],'revision':0,'title':'Fashion guide <safe>','description':'Carefully selected clothing from BongoraBD sellers.'}
   self.request('/api/workspace/tools/category-seo',data,user=3)
   self.request('/api/workspace/tools/category-seo',data,user=3,status=409)
   page=self.request('/category.html?cat=Fashion+%26+Clothing',user=None,raw=True);self.assertIn('<title>Fashion guide &lt;safe&gt;</title>',page)
   hid=self.request('/api/workspace/tools/category-history?category_id='+str(row['id']),user=3)['history'][0]['id']
   self.request('/api/workspace/tools/category-rollback',{'category_id':row['id'],'revision':1,'history_id':hid},user=3)
-  self.assertIn('<title>Fashion &amp; Clothing | Bongora</title>',self.request('/category.html?cat=Fashion+%26+Clothing',user=None,raw=True))
+  self.assertIn('<title>Fashion &amp; Clothing | BongoraBD</title>',self.request('/category.html?cat=Fashion+%26+Clothing',user=None,raw=True))
  def test_category_page_renders_every_approved_product(self):
   with app.connect() as db:
    db.execute("UPDATE products SET status='approved',category='Fashion & Clothing' WHERE id=1")

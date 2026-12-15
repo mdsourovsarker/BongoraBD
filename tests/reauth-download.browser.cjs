@@ -53,7 +53,7 @@ const assert = require("node:assert/strict");
     );
     await page.getByRole("button", { name: "Confirm identity" }).click();
     const download = await downloadEvent;
-    assert.equal(download.suggestedFilename(), "bongora-orders.csv");
+    assert.equal(download.suggestedFilename(), "bongorabd-orders.csv");
     await page.evaluate(() => {
       for (const [id, href] of [
         ["backup-export", "/api/admin/backup"],
@@ -71,7 +71,7 @@ const assert = require("node:assert/strict");
     });
     const backupEvent = page.waitForEvent("download");
     await page.locator("#backup-export").click();
-    assert.equal((await backupEvent).suggestedFilename(), "Bongora_Backup.zip");
+    assert.equal((await backupEvent).suggestedFilename(), "BongoraBD_Backup.zip");
     const statementEvent = page.waitForEvent("download");
     await page.locator("#statement-export").click();
     assert.equal(
@@ -96,7 +96,7 @@ const assert = require("node:assert/strict");
     await page.locator("#inventory-export").click();
     assert.equal(
       (await inventoryEvent).suggestedFilename(),
-      "bongora_inventory.csv",
+      "bongorabd_inventory.csv",
     );
     assert.deepEqual(errors, []);
     console.log(

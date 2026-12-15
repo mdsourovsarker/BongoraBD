@@ -14,7 +14,7 @@
   let model,
     tab = "overview",
     generation = 0;
-  document.addEventListener("bongora:wishlist", () => {
+  document.addEventListener("bongorabd:wishlist", () => {
     if (model)
       load().catch((e) => {
         note.textContent = e.message;
@@ -390,7 +390,7 @@
         input.click();
       }),
   );
-  document.addEventListener("bongora:language", () => {
+  document.addEventListener("bongorabd:language", () => {
     if (model) render();
   });
   load().catch((e) => {

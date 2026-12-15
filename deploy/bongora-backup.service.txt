@@ -1,5 +1,5 @@
 [Unit]
-Description=Bongora verified local backup
+Description=BongoraBD verified local backup
 After=local-fs.target
 [Service]
 Type=oneshot

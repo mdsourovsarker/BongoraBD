@@ -1,3 +1,3 @@
-# Bongora0.22.0 verified local checkpoint
+# BongoraBD 0.22.0 verified local checkpoint
 
 Authoritative existing source0.22.0. Original private DB+18uploads protected19hashes unchanged. Do not run synthetic tests/migrations on original data. Fresh156uniquePython+2independentencryptedbackup+7JScart and21browserprograms passed. Exact evidence reports/release-022-summary.json; final extracted package verification accompanies release. No full-master/production/ASVS certification. Scope and remaining engineering in docs/release/022/SCOPE_STATUS_BN.md. All external integrations Not Connected. NativeWindows/realTLS/offsite/provider work Not Tested. Windows code-only update preserves newer data; privateportable is originalsnapshot only. Resume from this version, never older source.

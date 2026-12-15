@@ -74,18 +74,18 @@ def ensure_offline():
     with socket.socket() as sock:
         sock.settimeout(.3)
         if sock.connect_ex(('127.0.0.1',port))==0:
-            raise RuntimeError('Stop Bongora first (set BONGORA_PORT if using a custom port).')
+            raise RuntimeError('Stop BongoraBD first (set BONGORA_PORT if using a custom port).')
 
 def update(zippath):
     zippath=Path(zippath).resolve()
     if not zippath.is_file():raise ValueError('ZIP not found')
     ensure_offline()
-    with project_lock(ROOT),zipfile.ZipFile(zippath) as archive,tempfile.TemporaryDirectory(prefix='bongora-update-') as td:
+    with project_lock(ROOT),zipfile.ZipFile(zippath) as archive,tempfile.TemporaryDirectory(prefix='bongorabd-update-') as td:
         stage=Path(td)/'stage';old=Path(td)/'old';items=[];seen=set();total=0
         for member in archive.infolist():
             check_member(member)
             raw=safe_relative(member.filename)
-            if raw.parts[0]!='Bongora':raise ValueError('Expected Bongora/ folder in ZIP')
+            if raw.parts[0]!='BongoraBD':raise ValueError('Expected BongoraBD/ folder in ZIP')
             if member.is_dir():continue
             rel=Path(*raw.parts[1:])
             if not rel.parts:raise ValueError('Empty archive path')

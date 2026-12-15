@@ -38,7 +38,7 @@ const assert = require("node:assert/strict");
         waitUntil: "domcontentloaded",
       });
       assert.equal(response.status(), 404);
-      assert.equal(await page.title(), "Page not found | Bongora");
+      assert.equal(await page.title(), "Page not found | BongoraBD");
       assert.equal(
         await page.locator('meta[name="robots"]').getAttribute("content"),
         "noindex,nofollow",

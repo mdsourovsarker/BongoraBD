@@ -128,7 +128,7 @@ def worker(connect, jid, port):
                 with opener.open(
                     urllib.request.Request(
                         origin + path,
-                        headers={"User-Agent": "Bongora-Local-SEO-Audit/1"},
+                        headers={"User-Agent": "BongoraBD-Local-SEO-Audit/1"},
                     ),
                     timeout=5,
                 ) as response:

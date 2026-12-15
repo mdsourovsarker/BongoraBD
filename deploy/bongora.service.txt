@@ -1,5 +1,5 @@
 [Unit]
-Description=Bongora marketplace application
+Description=BongoraBD marketplace application
 After=network.target
 [Service]
 Type=simple

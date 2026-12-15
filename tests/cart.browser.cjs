@@ -16,7 +16,7 @@ async function readDevToolsPort(portFile){
  }
  throw Error('Chrome did not publish its DevTools port');
 }
-const product={id:1,name:'Bongora Everyday Cotton Shirt',store_name:'Bongora Studio',stock:12,image_name:'shirt.svg',variants:[{id:11,size:'M',color:'Olive',price_paisa:125000,stock:6},{id:12,size:'L',color:'Sand',price_paisa:130000,stock:6}]};
+const product={id:1,name:'BongoraBD Everyday Cotton Shirt',store_name:'BongoraBD Studio',stock:12,image_name:'shirt.svg',variants:[{id:11,size:'M',color:'Olive',price_paisa:125000,stock:6},{id:12,size:'L',color:'Sand',price_paisa:130000,stock:6}]};
 let orders=0;
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Content-Type','application/json; charset=utf-8');
@@ -35,7 +35,7 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Content-Type',name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html; charset=utf-8');res.end(fs.readFileSync(path.join(root,name)));
 });
 (async()=>{
- const profile=fs.mkdtempSync(path.join(os.tmpdir(),'bongora-browser-'));let chrome,ws;
+ const profile=fs.mkdtempSync(path.join(os.tmpdir(),'bongorabd-browser-'));let chrome,ws;
  try{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
   chrome=spawn(process.env.BONGORA_CHROMIUM_PATH||(process.platform==='win32'?'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe':'chromium'),['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});

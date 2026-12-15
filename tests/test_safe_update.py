@@ -15,7 +15,7 @@ import Restore_Backup as restore
 
 class SafeUpdateTests(unittest.TestCase):
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory(prefix='bongora-safe-update-');self.root=Path(self.temp.name)/'project';(self.root/'backend/uploads').mkdir(parents=True)
+        self.temp=tempfile.TemporaryDirectory(prefix='bongorabd-safe-update-');self.root=Path(self.temp.name)/'project';(self.root/'backend/uploads').mkdir(parents=True)
         self.oldroot=safe.ROOT;self.oldrestore=restore.ROOT;safe.ROOT=self.root;restore.ROOT=self.root
         self.offline=patch.object(safe,'ensure_offline');self.offline.start()
         (self.root/'backend/server.py').write_text('version = 1\n')
@@ -36,28 +36,28 @@ class SafeUpdateTests(unittest.TestCase):
         with zipfile.ZipFile(file,'w') as z:
             for name,body in entries:z.writestr(name,body)
         return file
-    def update(self,extra=()):return safe.update(self.archive([('Bongora/backend/server.py','version = 2\n'),*extra]))
+    def update(self,extra=()):return safe.update(self.archive([('BongoraBD/backend/server.py','version = 2\n'),*extra]))
     def test_update_preserves_data_case_variants_and_sidecars(self):
-        self.update([('Bongora/BACKEND/BONGORA.SQLITE3',b'bad'),('Bongora/backend/bongora.sqlite3-wal',b'bad'),('Bongora/BACKEND/ADMIN_SETUP_KEY.TXT',b'bad'),('Bongora/BACKEND/UPLOADS/photo.jpg',b'bad')])
+        self.update([('BongoraBD/BACKEND/BONGORA.SQLITE3',b'bad'),('BongoraBD/backend/bongora.sqlite3-wal',b'bad'),('BongoraBD/BACKEND/ADMIN_SETUP_KEY.TXT',b'bad'),('BongoraBD/BACKEND/UPLOADS/photo.jpg',b'bad')])
         self.assertEqual((self.root/'backend/bongora.sqlite3').read_bytes(),self.original)
         self.assertEqual((self.root/'backend/admin_setup_key.txt').read_text(),'test-only-key')
         self.assertEqual((self.root/'backend/uploads/photo.jpg').read_bytes(),b'original-photo')
         self.assertIn('2',(self.root/'backend/server.py').read_text())
         self.assertTrue(list((self.root/'backups').glob('*/code-before-update.zip')))
     def test_unsafe_paths_rejected_before_changes(self):
-        for bad in ['Bongora/../outside.py','Bongora/backend/evil.py:stream','Bongora/backend/CON.py','Bongora/backend/evil.py.','Bongora\\backend\\server.py','/Bongora/server.py','Bongora/backend/evil.py ']:
+        for bad in ['BongoraBD/../outside.py','BongoraBD/backend/evil.py:stream','BongoraBD/backend/CON.py','BongoraBD/backend/evil.py.','BongoraBD\\backend\\server.py','/Bongora/server.py','BongoraBD/backend/evil.py ']:
             with self.subTest(path=bad),self.assertRaises(ValueError):self.update([(bad,'x=1')])
             self.assertEqual((self.root/'backend/server.py').read_text(),'version = 1\n')
-        for bad in ['Bongora\\backend\\server.py','backend/.. /evil.py','backend/CON.txt']:
+        for bad in ['BongoraBD\\backend\\server.py','backend/.. /evil.py','backend/CON.txt']:
             with self.assertRaises(ValueError):safe.safe_relative(bad)
     def test_duplicate_case_paths_rejected(self):
-        with self.assertRaises(ValueError):self.update([('Bongora/BACKEND/SERVER.PY','x=2')])
+        with self.assertRaises(ValueError):self.update([('BongoraBD/BACKEND/SERVER.PY','x=2')])
     def test_bad_python_staged_without_writing(self):
-        with self.assertRaises(SyntaxError):self.update([('Bongora/frontend/broken.py','invalid python (')])
+        with self.assertRaises(SyntaxError):self.update([('BongoraBD/frontend/broken.py','invalid python (')])
         self.assertEqual((self.root/'backend/server.py').read_text(),'version = 1\n')
         self.assertFalse((self.root/'backups').exists())
     def test_symlink_zip_rejected(self):
-        entry=zipfile.ZipInfo('Bongora/backend/link.py');entry.create_system=3;entry.external_attr=(0o120777<<16)
+        entry=zipfile.ZipInfo('BongoraBD/backend/link.py');entry.create_system=3;entry.external_attr=(0o120777<<16)
         with self.assertRaises(ValueError):self.update([(entry,'../outside')])
     def test_update_rolls_back_partial_code_copy(self):
         replace=os.replace;count=0
@@ -66,7 +66,7 @@ class SafeUpdateTests(unittest.TestCase):
             count+=1
             if count==2:raise OSError('Simulated disk failure')
             return replace(src,dst)
-        with patch.object(safe.os,'replace',side_effect=failing),self.assertRaises(OSError):self.update([('Bongora/frontend/new.js','const x=1;')])
+        with patch.object(safe.os,'replace',side_effect=failing),self.assertRaises(OSError):self.update([('BongoraBD/frontend/new.js','const x=1;')])
         self.assertEqual((self.root/'backend/server.py').read_text(),'version = 1\n')
         self.assertFalse((self.root/'frontend/new.js').exists())
         self.assertEqual((self.root/'backend/bongora.sqlite3').read_bytes(),self.original)

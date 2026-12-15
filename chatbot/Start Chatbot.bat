@@ -64,7 +64,7 @@ if errorlevel 2 goto server_degraded
 if not errorlevel 1 goto open_chatbot
 
 echo Starting the chatbot server...
-start "Bongora Chatbot Server" /D "%CD%" "%CHATBOT_PYTHON%" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+start "BongoraBD Chatbot Server" /D "%CD%" "%CHATBOT_PYTHON%" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 
 call :wait_for_server
 if errorlevel 1 (
@@ -82,7 +82,7 @@ goto server_status
 echo Chatbot server is ready at http://127.0.0.1:8000/
 
 :server_status
-echo Keep the "Bongora Chatbot Server" window open while using it.
+echo Keep the "BongoraBD Chatbot Server" window open while using it.
 echo Close that server window to stop the chatbot.
 exit /b 0
 

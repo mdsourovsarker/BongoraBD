@@ -11,7 +11,7 @@ def verify(folder):
  with zipfile.ZipFile(folder/'restore-data.zip') as z:
   if z.testzip():raise RuntimeError('Backup ZIP integrity failed')
   raw=z.read('backend/bongora.sqlite3')
-  with tempfile.TemporaryDirectory(prefix='bongora-restore-check-') as td:
+  with tempfile.TemporaryDirectory(prefix='bongorabd-restore-check-') as td:
    target=Path(td)/'restore.sqlite3';target.write_bytes(raw)
    with closing(sqlite3.connect(target)) as db:
     if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise RuntimeError('Restored database integrity failed')

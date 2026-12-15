@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SESSION_KEY = "bongora.chat.session.v1"
 SESSION_CREATED_AT_KEY = "bongora.chat.session.created.v1"
 TEST_MESSAGE = "Playwright QA test message"
-TEST_REPLY = "This is a mocked Bongora QA reply."
+TEST_REPLY = "This is a mocked BongoraBD QA reply."
 
 
 class QuietRequestHandler(SimpleHTTPRequestHandler):
@@ -130,7 +130,7 @@ async def run_qa(site_url):
                 "Widget did not save a session creation timestamp."
             )
 
-            launcher = page.get_by_role("button", name=re.compile("Bongora chat"))
+            launcher = page.get_by_role("button", name=re.compile("BongoraBD chat"))
             assert await launcher.is_visible(), "Chat launcher is not visible."
             page_height_before = await page.locator("body").evaluate(
                 "(element) => element.scrollHeight"
@@ -142,12 +142,12 @@ async def run_qa(site_url):
             assert await launcher.is_visible(), "Host-page CSS affected the Shadow DOM widget."
             await launcher.click()
 
-            chat_panel = page.get_by_role("dialog", name="Bongora")
+            chat_panel = page.get_by_role("dialog", name="BongoraBD")
             assert await chat_panel.is_visible(), "Chat panel did not open."
             assert await launcher.get_attribute("aria-expanded") == "true"
-            assert await page.get_by_role("heading", name="Bongora").count() == 1
+            assert await page.get_by_role("heading", name="BongoraBD").count() == 1
             assert await page.get_by_text(
-                "Bongora সহায়তায় স্বাগতম। পণ্য, অর্ডার বা বিক্রেতা নিয়ে কী জানতে চান?",
+                "BongoraBD সহায়তায় স্বাগতম। পণ্য, অর্ডার বা বিক্রেতা নিয়ে কী জানতে চান?",
                 exact=True,
             ).count() == 1
             assert await page.get_by_role("log", name="চ্যাট বার্তা").count() == 1
@@ -226,7 +226,7 @@ async def run_qa(site_url):
             )
             assert restored_session == stored_session, "Session ID changed after reload."
             assert await page.get_by_role(
-                "button", name=re.compile("Bongora chat")
+                "button", name=re.compile("BongoraBD chat")
             ).is_visible()
 
             seeded_session = "f73113d0-cfc5-4c45-8b12-7b00e67bb0a1"
@@ -302,12 +302,12 @@ async def run_qa(site_url):
 
             health_status[0] = 503
             await page.reload(wait_until="networkidle")
-            await page.get_by_role("button", name=re.compile("Bongora chat")).click()
+            await page.get_by_role("button", name=re.compile("BongoraBD chat")).click()
             assert await page.get_by_role("status").get_attribute("data-state") == "offline"
             await page.keyboard.press("Escape")
             health_status[0] = 200
             await page.reload(wait_until="networkidle")
-            await page.get_by_role("button", name=re.compile("Bongora chat")).click()
+            await page.get_by_role("button", name=re.compile("BongoraBD chat")).click()
             assert await page.get_by_role("status").get_attribute("data-state") == "online"
             await page.keyboard.press("Escape")
 
@@ -315,23 +315,23 @@ async def run_qa(site_url):
             tablet_page_height = await page.locator("body").evaluate(
                 "(element) => element.scrollHeight"
             )
-            await page.get_by_role("button", name=re.compile("Bongora chat")).click()
+            await page.get_by_role("button", name=re.compile("BongoraBD chat")).click()
             tablet_bounds = await page.get_by_role(
-                "dialog", name="Bongora"
+                "dialog", name="BongoraBD"
             ).bounding_box()
             assert tablet_bounds is not None, "Tablet chat panel has no visible bounds."
             assert tablet_bounds["x"] >= 0 and tablet_bounds["x"] + tablet_bounds["width"] <= 768
             assert await page.locator("body").evaluate(
                 "(element) => element.scrollHeight"
             ) == tablet_page_height, "Tablet widget changed the host page layout height."
-            await page.get_by_role("button", name=re.compile("Bongora chat")).click()
+            await page.get_by_role("button", name=re.compile("BongoraBD chat")).click()
 
             await page.set_viewport_size({"width": 390, "height": 844})
             mobile_page_height = await page.locator("body").evaluate(
                 "(element) => element.scrollHeight"
             )
-            await page.get_by_role("button", name=re.compile("Bongora chat")).click()
-            mobile_panel = page.get_by_role("dialog", name="Bongora")
+            await page.get_by_role("button", name=re.compile("BongoraBD chat")).click()
+            mobile_panel = page.get_by_role("dialog", name="BongoraBD")
             bounds = await mobile_panel.bounding_box()
             assert bounds is not None, "Mobile chat panel has no visible bounds."
             assert bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 390
@@ -415,11 +415,11 @@ async def run_qa(site_url):
                     if request_body.get("message") == "Find me a cotton shirt":
                         result["reply"] = "Here is a verified in-stock product."
                         result["products"] = [product]
-                    elif request_body.get("message") == "Who owns Bongora?":
-                        result["reply"] = "Bongora's website owner is Md Sourov Sarker."
+                    elif request_body.get("message") == "Who owns BongoraBD?":
+                        result["reply"] = "BongoraBD's website owner is Md Sourov Sarker."
                         result["links"] = [
                             {
-                                "label": "About Bongora",
+                                "label": "About BongoraBD",
                                 "url": f"{marketplace_origin}/info.html?topic=about",
                             },
                             {
@@ -521,10 +521,10 @@ async def run_qa(site_url):
             await custom_page.get_by_text(TEST_REPLY, exact=True).wait_for()
             assert custom_requests[0].get("default_role") == "sales"
             await custom_page.get_by_role("textbox", name="আপনার বার্তা").fill(
-                "Who owns Bongora?"
+                "Who owns BongoraBD?"
             )
             await custom_page.get_by_role("button", name="বার্তা পাঠান").click()
-            about_link = custom_page.get_by_role("link", name="About Bongora")
+            about_link = custom_page.get_by_role("link", name="About BongoraBD")
             await about_link.wait_for()
             assert await about_link.get_attribute("href") == (
                 f"{marketplace_origin}/info.html?topic=about"

@@ -1,11 +1,11 @@
-# Bongora — Live Project Progress
+# BongoraBD — Live Project Progress
 
 **Overall Progress: 97%** (221 of 228 roadmap tasks verified as of
 2026-11-22; not freshly recalculated)
 
 ## Scope clarification — 2026-12-01
 
-- The current root-project task is the Bongora marketplace Admin/Seller
+- The current root-project task is the BongoraBD marketplace Admin/Seller
   frontend redesign, tracked in the root `PROJECT_PROGRESS.md`.
 - This chatbot project is a separate workstream. No chatbot implementation or
   tests were part of the current documentation update, so its last verified
@@ -42,7 +42,7 @@
 
 ## Latest integration checkpoint — 2026-11-22
 
-- Fixed local Bongora widget visibility: the marketplace Windows launcher now
+- Fixed local BongoraBD widget visibility: the marketplace Windows launcher now
   configures the chatbot API URL and starts the chatbot service automatically.
 - Chatbot CORS includes the configured marketplace origin for browser requests.
 - Local startup wiring and CORS tests passed. Restart the existing marketplace
@@ -51,7 +51,7 @@
 
 ## Latest integration checkpoint — 2026-11-21
 
-- Added opt-in Bongora marketplace integration: public/customer pages load the
+- Added opt-in BongoraBD marketplace integration: public/customer pages load the
   existing widget when `BONGORA_CHATBOT_API_URL` is configured, while admin
   pages do not. The marketplace serves the widget locally and restricts API
   connections through its Content Security Policy.
@@ -126,7 +126,7 @@ Status definitions: `[ ]` Pending, `[~]` In Progress, `[x]` Completed and verifi
 
 #### 2.1 Custom UI Design
 
-- [x] Design a bespoke, human-crafted chatbot for Bongora.
+- [x] Design a bespoke, human-crafted chatbot for BongoraBD.
 - [x] Avoid generic AI chatbot templates.
 - [x] Design a modern floating action button (FAB).
 - [x] Build the expandable chat window.
@@ -142,7 +142,7 @@ Status definitions: `[ ]` Pending, `[~]` In Progress, `[x]` Completed and verifi
 #### 2.2 Frontend Architecture
 
 - [x] Implement Shadow DOM or equivalent strict CSS isolation.
-- [x] Prevent conflicts with Bongora website CSS.
+- [x] Prevent conflicts with BongoraBD website CSS.
 - [x] Use semantic and accessible HTML.
 - [x] Implement keyboard accessibility.
 - [x] Support mobile, tablet, and desktop.
@@ -318,7 +318,7 @@ Status definitions: `[ ]` Pending, `[~]` In Progress, `[x]` Completed and verifi
 - [x] Verify administrator authorization.
 - [x] Generate Phase 4 QA report.
 
-### Phase 5: Final QA, Security Audit & Bongora Integration — In Progress
+### Phase 5: Final QA, Security Audit & BongoraBD Integration — In Progress
 
 #### 5.1 End-to-End Testing
 
@@ -359,7 +359,7 @@ Status definitions: `[ ]` Pending, `[~]` In Progress, `[x]` Completed and verifi
 - [x] Check memory usage.
 - [x] Verify no duplicate API requests.
 - [x] Verify no memory leaks.
-- [x] Confirm no significant negative impact on Bongora Core Web Vitals.
+- [x] Confirm no significant negative impact on BongoraBD Core Web Vitals.
 
 #### 5.4 Deployment & Recovery
 
@@ -372,7 +372,7 @@ Status definitions: `[ ]` Pending, `[~]` In Progress, `[x]` Completed and verifi
 - [x] Configure production health checks.
 - [x] Verify server restart recovery.
 
-#### 5.5 Bongora Website Integration
+#### 5.5 BongoraBD Website Integration
 
 - [x] Generate the final lightweight script integration snippet.
 - [x] Create `INTEGRATION_GUIDE.md`.
@@ -380,7 +380,7 @@ Status definitions: `[ ]` Pending, `[~]` In Progress, `[x]` Completed and verifi
 - [x] Document configuration options.
 - [x] Document troubleshooting.
 - [!] Test integration on a staging website.
-- [!] Verify no conflicts with the main Bongora website.
+- [!] Verify no conflicts with the main BongoraBD website.
 - [!] Obtain approval before production integration.
 
 #### 5.6 Final Sign-off

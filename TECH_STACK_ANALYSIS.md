@@ -34,7 +34,7 @@ is no package-generated React bundle in the inspected root configuration.
 | Public frontend delivery | Cloudflare Pages or Workers Static Assets |
 | Dynamic API | Cloudflare Workers + TypeScript; Hono only if it fits the route/validation model |
 | Database | Cloudflare D1 |
-| Object storage | Cloudflare R2 |
+| Media storage | Existing Python host filesystem (current Python service only); no storage target for Workers is approved until strict-$0 billing and persistent capacity are verified |
 | Read cache | Cloudflare KV for bounded, cache-safe public data |
 | Bot protection | Cloudflare Turnstile |
 | DNS/CDN | Cloudflare DNS/CDN |
@@ -62,19 +62,45 @@ is no package-generated React bundle in the inspected root configuration.
 
 ## Cloudflare Free Plan Compatibility
 
-Verified repository evidence does not determine live quotas. The migration may
-fit a Cloudflare Free Plan initially if usage stays within current published
-limits, but the following are likely constraint areas:
+Cloudflare's published Free limits were checked on 2026-12-12. This does not
+verify the owner's account, billing status, current usage or future quota
+changes:
 
-- public and private media volume;
-- Workers request and CPU limits;
-- D1 storage, reads and writes;
-- R2 storage and operations;
-- KV storage and reads/writes;
-- outbound integrations and third-party provider fees.
+- Workers: 100,000 requests/day, 10 ms CPU per invocation, 128 MB memory,
+  50 subrequests per request.
+- D1: 5 million rows read/day, 100,000 rows written/day, 5 GB total account
+  storage, 500 MB per database and 10 databases.
+- Workers KV: 100,000 reads/day, 1,000 writes/deletes/list operations/day and
+  1 GB storage.
 
-No live Cloudflare account state was inspected and no quota was assumed. Payment
-gateways, SMS and email remain separate third-party services.
+The D1 daily read/write ceiling can stop queries after the allowance is used.
+The application does not currently have persistent writable local disk in the
+Workers runtime, so the existing Python filesystem storage cannot be moved
+there unchanged. Email, SMS, payment and courier providers may charge
+separately.
+
+Sources: [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/),
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+[D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/),
+[D1 limits](https://developers.cloudflare.com/d1/platform/limits/), and
+[KV pricing](https://developers.cloudflare.com/kv/platform/pricing/).
+
+## Strict-$0 Storage Position
+
+The existing Python application stores public and private media on its host
+filesystem. Local upload safeguards now enforce a combined 4 GiB media ceiling
+and preserve at least 512 MiB of free space on the host volume. Daily operation
+and byte counters are available to administrators through
+`GET /api/admin/storage-usage`. These controls do not establish that the host,
+disk, backups, or traffic are free; local storage is only a $0-storage option
+if persistent capacity is already included with the actual hosting plan.
+
+Tigris is not approved because metered overage and automatic monthly billing
+are documented, without a verified provider-enforced stop. Supabase Free,
+Cloudinary Free, and Backblaze B2 remain evaluation-only: limits, signup/billing
+requirements, hard-stop behavior, and private-file suitability have not been
+verified sufficiently to activate any of them. Do not configure credentials,
+change the active storage provider, or migrate production media.
 
 ## Technology Risks
 
@@ -83,7 +109,8 @@ gateways, SMS and email remain separate third-party services.
 - SQLite-specific SQL may need D1-compatible rewrites and migration checks.
 - Large HTML/asset payloads and public catalog pages need cache and crawl tests.
 - Workers request isolation requires stateless sessions and D1-backed authorization.
-- R2 delivery must preserve hotlink protection and private authorization.
+- Any future storage change must preserve public URL compatibility and private
+  authorization, and must have a verified no-charge stop before activation.
 
 ## Recommended Technology Choice
 

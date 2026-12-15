@@ -1,4 +1,4 @@
-# Bongora Agent Handoff
+# BongoraBD Agent Handoff
 
 Updated: 2026-12-01
 

@@ -5,8 +5,13 @@ const message = document.getElementById("message");
 fetch("/api/admin/setup-status", { cache: "no-store" })
   .then((r) => r.json())
   .then((data) => {
-    if (!data.setup_available) {
-      statusText.textContent = "Admin ইতিমধ্যে তৈরি হয়েছে।";
+    if (!data.bootstrap_configured) {
+      statusText.textContent =
+        "Owner-কে Worker-এ ADMIN_BOOTSTRAP_TOKEN configure করতে হবে।";
+      form.hidden = true;
+    } else if (!data.setup_available) {
+      statusText.textContent =
+        "Admin setup বন্ধ। Admin ইতিমধ্যে তৈরি হয়েছে বা setup claim চলছে।";
       form.hidden = true;
     } else statusText.textContent = "আপনার প্রথম Admin Account তৈরি করুন।";
   })

@@ -352,11 +352,11 @@ def listing(h, db, base):
             else ""
         )
     )
-    title = (category + " | Bongora") if category else "All products | Bongora"
+    title = (category + " | BongoraBD") if category else "All products | BongoraBD"
     description = (
-        ("Discover " + category + " from approved Bongora sellers.")
+        ("Discover " + category + " from approved BongoraBD sellers.")
         if category
-        else "Discover products from approved Bongora sellers."
+        else "Discover products from approved BongoraBD sellers."
     )
     if category:
         meta = db.execute(

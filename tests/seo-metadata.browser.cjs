@@ -86,7 +86,7 @@ function assertSameUrl(actual, expected) {
       assert(metadata.description.value.length > 20, "descriptive summary: " + path);
       assert.equal(metadata.robots.value, "index,follow", "indexable: " + path);
       assertSameUrl(metadata.canonical.value, data.base + canonicalPath);
-      assert.equal(metadata.ogSite.value, "Bongora");
+      assert.equal(metadata.ogSite.value, "BongoraBD");
       assert.equal(metadata.ogLocale.value, "bn_BD");
       assert.equal(metadata.ogTitle.value, metadata.title);
       assert.equal(metadata.ogDescription.value, metadata.description.value);

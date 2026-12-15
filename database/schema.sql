@@ -1,4 +1,4 @@
--- Bongora0.22.0 reference schema only. Runtime server.init_db is the additive migration authority.
+-- BongoraBD 0.22.0 reference schema only. Runtime server.init_db is the additive migration authority.
 PRAGMA foreign_keys=ON;
 CREATE TABLE account_control_migrations(version TEXT PRIMARY KEY);
 CREATE TABLE account_security_migrations(version TEXT PRIMARY KEY);

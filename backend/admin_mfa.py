@@ -71,10 +71,10 @@ def handle(h, route, data, db, user, verify_password):
         return {
             "secret": secret,
             "uri": "otpauth://totp/"
-            + quote("Bongora:" + user["email"], safe="")
+            + quote("BongoraBD:" + user["email"], safe="")
             + "?secret="
             + secret
-            + "&issuer=Bongora&algorithm=SHA1&digits=6&period=30",
+            + "&issuer=BongoraBD&algorithm=SHA1&digits=6&period=30",
         }
     if not row:
         raise core.Invalid("Set up MFA first", 409)

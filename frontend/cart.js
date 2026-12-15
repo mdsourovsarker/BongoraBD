@@ -165,7 +165,7 @@ function render(rows) {
         '">' +
         photo +
         '</a><div class="item-copy"><p class="item-store">' +
-        esc(p?.store_name || "BONGORA") +
+        esc(p?.store_name || "BONGORABD") +
         '</p><a class="item-name" href="/product.html?id=' +
         item.id +
         '">' +

@@ -1,8 +1,8 @@
-# Bongora — Autonomous AI Customer Support & Sales Chatbot
+# BongoraBD — Autonomous AI Customer Support & Sales Chatbot
 
 ## Project Objective
 
-Build a lightweight, secure, production-ready, embeddable chatbot for the Bongora multivendor e-commerce website. It should provide natural customer conversations in Bengali, Banglish, and English; understand intent and context; assist with product discovery, sales, support, and FAQs; route conversations by page and intent; support administrator-managed behavior; and preserve sessions across reloads without negatively affecting the host website.
+Build a lightweight, secure, production-ready, embeddable chatbot for the BongoraBD multivendor e-commerce website. It should provide natural customer conversations in Bengali, Banglish, and English; understand intent and context; assist with product discovery, sales, support, and FAQs; route conversations by page and intent; support administrator-managed behavior; and preserve sessions across reloads without negatively affecting the host website.
 
 Never fabricate product prices, stock, delivery times, policies, or order information. When verified information is unavailable, state the limitation and offer an appropriate support path.
 
@@ -17,7 +17,7 @@ Never fabricate product prices, stock, delivery times, policies, or order inform
 Expected project structure:
 
 ```text
-BONGORA-AI-CHATBOT/
+BONGORABD-AI-CHATBOT/
 ├── database/schema.sql
 ├── backend/
 │   ├── main.py
@@ -48,7 +48,7 @@ Additional folders may be introduced only when technically necessary and documen
 
 ### Base Persona
 
-Respond as an empathetic, real Bongora support executive for buyers and sellers. Keep replies short and conversational, like live chat. Never use robotic phrases such as “As an AI...” or “Certainly!”. Reply naturally in Bengali or Banglish when the user does.
+Respond as an empathetic, real BongoraBD support executive for buyers and sellers. Keep replies short and conversational, like live chat. Never use robotic phrases such as “As an AI...” or “Certainly!”. Reply naturally in Bengali or Banglish when the user does.
 
 ### Dynamic Roles
 
@@ -62,7 +62,7 @@ Match URLs carefully, including query parameters. Keep routing configurable and 
 
 ### Customer and Product Inquiries
 
-**Status: Implemented in the Bongora marketplace integration; local regression
+**Status: Implemented in the BongoraBD marketplace integration; local regression
 verification is recorded in the root `PROJECT_PROGRESS.md`.**
 
 - An explicit human handoff requires the marketplace's signed-in customer
@@ -71,7 +71,7 @@ verification is recorded in the root `PROJECT_PROGRESS.md`.**
   chatbot conversations continue to work, but the marketplace handoff remains
   sign-in-only.
 - Product and order handoffs resolve the canonical product/store association
-  from marketplace records. General handoffs are routed to Bongora support.
+  from marketplace records. General handoffs are routed to BongoraBD support.
 - The marketplace SQLite database stores the inquiry and opaque chatbot UUID
   reference. It does not store chatbot authentication, provider credentials,
   or AI/MySQL session secrets; the chatbot MySQL database remains separate.
@@ -88,7 +88,7 @@ verification is recorded in the root `PROJECT_PROGRESS.md`.**
 
 These are mandatory for every agent and every change:
 
-1. **Bespoke Design:** Never use generic AI UI templates, cliché purple/blue gradients, generic SaaS layouts, or robotic boilerplate styling. Create a clean, custom Bongora-specific design with subtle micro-interactions, natural spacing, and realistic typography.
+1. **Bespoke Design:** Never use generic AI UI templates, cliché purple/blue gradients, generic SaaS layouts, or robotic boilerplate styling. Create a clean, custom BongoraBD-specific design with subtle micro-interactions, natural spacing, and realistic typography.
 2. **Human-Written Code:** Write clean, idiomatic, production-grade code. Avoid robotic comments, unnecessary boilerplate, and dead code.
 3. **SEO and Core Web Vitals:** Keep `widget.js` ultra-lightweight, load the integration script asynchronously with `defer`, and cause zero Cumulative Layout Shift. Use Shadow DOM or strict CSS prefixing to avoid host-site conflicts. Use semantic, accessible HTML in the widget and Admin Panel, including suitable `aria-label`, button, and role attributes.
 4. **Production Readiness:** Handle API timeouts, offline state, empty input, and network errors gracefully. Sanitize/validate user input against XSS and use parameterized SQL queries against SQL injection. QA must verify zero console errors and zero broken flows in changed functionality before marking work complete.
@@ -174,7 +174,7 @@ At initialization, all tasks start pending. Use `[ ]` Pending, `[~]` In Progress
 
 #### 2.1 Custom UI Design
 
-- [x] Design a bespoke, human-crafted chatbot for Bongora.
+- [x] Design a bespoke, human-crafted chatbot for BongoraBD.
 - [x] Avoid generic AI chatbot templates.
 - [x] Design a modern floating action button (FAB).
 - [x] Build the expandable chat window.
@@ -190,7 +190,7 @@ At initialization, all tasks start pending. Use `[ ]` Pending, `[~]` In Progress
 #### 2.2 Frontend Architecture
 
 - [x] Implement Shadow DOM or equivalent strict CSS isolation.
-- [x] Prevent conflicts with Bongora website CSS.
+- [x] Prevent conflicts with BongoraBD website CSS.
 - [x] Use semantic and accessible HTML.
 - [x] Implement keyboard accessibility.
 - [x] Support mobile, tablet, and desktop.
@@ -366,7 +366,7 @@ At initialization, all tasks start pending. Use `[ ]` Pending, `[~]` In Progress
 - [x] Verify administrator authorization.
 - [x] Generate Phase 4 QA report.
 
-### Phase 5: Final QA, Security Audit & Bongora Integration — In Progress
+### Phase 5: Final QA, Security Audit & BongoraBD Integration — In Progress
 
 #### 5.1 End-to-End Testing
 
@@ -407,7 +407,7 @@ At initialization, all tasks start pending. Use `[ ]` Pending, `[~]` In Progress
 - [x] Check memory usage.
 - [x] Verify no duplicate API requests.
 - [x] Verify no memory leaks.
-- [x] Confirm no significant negative impact on Bongora Core Web Vitals.
+- [x] Confirm no significant negative impact on BongoraBD Core Web Vitals.
 
 #### 5.4 Deployment & Recovery
 
@@ -420,7 +420,7 @@ At initialization, all tasks start pending. Use `[ ]` Pending, `[~]` In Progress
 - [x] Configure production health checks.
 - [x] Verify server restart recovery.
 
-#### 5.5 Bongora Website Integration
+#### 5.5 BongoraBD Website Integration
 
 - [x] Generate the final lightweight script integration snippet.
 - [x] Create `INTEGRATION_GUIDE.md`.
@@ -428,7 +428,7 @@ At initialization, all tasks start pending. Use `[ ]` Pending, `[~]` In Progress
 - [x] Document configuration options.
 - [x] Document troubleshooting.
 - [!] Test integration on a staging website.
-- [!] Verify no conflicts with the main Bongora website.
+- [!] Verify no conflicts with the main BongoraBD website.
 - [!] Obtain approval before production integration.
 
 #### 5.6 Final Sign-off
@@ -454,7 +454,7 @@ At initialization, all tasks start pending. Use `[ ]` Pending, `[~]` In Progress
 - `PROJECT_PROGRESS.md`: synchronized five-phase checklist, verified progress, QA results, issues, blockers, and next authorized action.
 - `AI_HANDOVER.md`: current architecture, reusable website integration steps, verified boundaries, deferred requirements, and continuation guidance for future AI/developer work.
 - `README.md`: overview, stack, installation, configuration, development setup, and API overview.
-- `INTEGRATION_GUIDE.md`: Bongora integration snippet, options, troubleshooting, and deployment notes.
+- `INTEGRATION_GUIDE.md`: BongoraBD integration snippet, options, troubleshooting, and deployment notes.
 - Update documentation when an authorized milestone is completed and verified.
 
 ## Progress and Phase Approval

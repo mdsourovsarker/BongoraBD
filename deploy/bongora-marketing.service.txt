@@ -1,5 +1,5 @@
 [Unit]
-Description=Bongora bounded local marketing outbox and retention
+Description=BongoraBD bounded local marketing outbox and retention
 [Service]
 Type=oneshot
 User=bongora

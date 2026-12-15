@@ -23,7 +23,7 @@ def run():
  transform(folder/'restore-data.zip',target,password)
  # Verify authenticated decryption of the output on a temporary private copy.
  import tempfile,hashlib
- with tempfile.TemporaryDirectory(prefix='bongora-encrypted-check-') as td:
+ with tempfile.TemporaryDirectory(prefix='bongorabd-encrypted-check-') as td:
   restored=Path(td)/'restore.zip';transform(target,restored,password,True)
   if hashlib.sha256(restored.read_bytes()).digest()!=hashlib.sha256((folder/'restore-data.zip').read_bytes()).digest():raise RuntimeError('Verification failed')
  return {'ok':True,'checked_at':datetime.now(timezone.utc).isoformat(),'encrypted_file':target.name,'retention':'Existing files retained; owner must configure protected retention/offsite policy'}

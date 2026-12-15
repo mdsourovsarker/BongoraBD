@@ -1,5 +1,5 @@
 [Unit]
-Description=Bongora bounded local SEO audit/report
+Description=BongoraBD bounded local SEO audit/report
 [Service]
 Type=oneshot
 User=bongora

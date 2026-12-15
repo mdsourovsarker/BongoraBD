@@ -10,8 +10,8 @@ class ProductionGatewayTests(CompletionTests):
   if importlib.util.find_spec('gunicorn') is None:self.skipTest('Optional requirements-production.txt not installed; Gunicorn test not run')
   root=Path(__file__).resolve().parents[1]
   with app.connect() as db:db.execute('UPDATE products SET stock=1 WHERE id=1');db.execute('UPDATE product_variants SET stock=1 WHERE id=11')
-  with tempfile.TemporaryDirectory(prefix='bongora-gunicorn-test-') as td:
-   target=Path(td)/'Bongora';shutil.copytree(root,target,ignore=shutil.ignore_patterns('__pycache__','backups','node_modules','bongora.sqlite3','bongora.sqlite3-wal','bongora.sqlite3-shm','admin_setup_key.txt','uploads'))
+  with tempfile.TemporaryDirectory(prefix='bongorabd-gunicorn-test-') as td:
+   target=Path(td)/'BongoraBD';shutil.copytree(root,target,ignore=shutil.ignore_patterns('__pycache__','backups','node_modules','bongora.sqlite3','bongora.sqlite3-wal','bongora.sqlite3-shm','admin_setup_key.txt','uploads'))
    (target/'backend/uploads').mkdir(exist_ok=True)
    with closing(sqlite3.connect(app.DB)) as old,closing(sqlite3.connect(target/'backend/bongora.sqlite3')) as new:old.backup(new)
    with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]

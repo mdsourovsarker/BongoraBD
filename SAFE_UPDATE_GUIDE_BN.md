@@ -1,8 +1,8 @@
-# Bongora V0.8.5 — Safe Update + Wishlist
+# BongoraBD V0.8.5 — Safe Update + Wishlist
 
 ## Data protection
 
-**প্রথমে Server বন্ধ করুন।** Bongora Folder-এর ভিতরে `Backup_Now.bat` চালিয়ে Database, Uploaded Images এবং Admin Setup Key-এর Backup নিন। Backup ফোল্ডার `Bongora/backups/`। ZIP আপডেট করতে বর্তমান Bongora Folder থেকে Command Prompt-এ চালান:
+**প্রথমে Server বন্ধ করুন।** BongoraBD Folder-এর ভিতরে `Backup_Now.bat` চালিয়ে Database, Uploaded Images এবং Admin Setup Key-এর Backup নিন। Backup ফোল্ডার `BongoraBD/backups/`। ZIP আপডেট করতে বর্তমান BongoraBD Folder থেকে Command Prompt-এ চালান:
 
 `python Safe_Update.py "C:\path\to\Bongora_New_Version.zip"`
 

@@ -50,7 +50,7 @@ def main():
     with project_lock(ROOT):
         original=ROOT/'backend/bongora.sqlite3'
         if not original.exists():raise SystemExit('Database not found; use normal startup for a new install')
-        with tempfile.TemporaryDirectory(prefix='bongora-migrate-') as td:
+        with tempfile.TemporaryDirectory(prefix='bongorabd-migrate-') as td:
             target=Path(td)/'copy.sqlite3'
             with closing(sqlite3.connect(original.resolve().as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(target)) as dst:src.backup(dst)
             migrate(target)

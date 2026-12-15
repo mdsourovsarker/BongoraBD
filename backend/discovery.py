@@ -6,8 +6,8 @@ from urllib.parse import quote, parse_qs, urlsplit, urlencode
 from datetime import datetime, timezone
 
 DEFAULT = {
-    "title": "{name} | {category} | Bongora",
-    "description": "Shop {name} in {category} on Bongora. Price: BDT {price}. Sold by {seller}.",
+    "title": "{name} | {category} | BongoraBD",
+    "description": "Shop {name} in {category} on BongoraBD. Price: BDT {price}. Sold by {seller}.",
 }
 FIELDS = {"name", "category", "brand", "price", "seller"}
 

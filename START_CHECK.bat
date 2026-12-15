@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo Bongora Portable - Existing Data - Keep this window open
+echo BongoraBD Portable - Existing Data - Keep this window open
 set "BOOTSTRAP_PYTHON="
 where py >nul 2>&1
 if not errorlevel 1 (

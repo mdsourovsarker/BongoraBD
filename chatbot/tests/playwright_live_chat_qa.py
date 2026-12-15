@@ -42,7 +42,7 @@ async def main():
             page.on("pageerror", lambda error: page_errors.append(str(error)))
 
             await page.goto(SITE_URL, wait_until="networkidle")
-            launcher = page.get_by_role("button", name=re.compile("Bongora chat"))
+            launcher = page.get_by_role("button", name=re.compile("BongoraBD chat"))
             await launcher.click()
 
             session_token = await page.evaluate(

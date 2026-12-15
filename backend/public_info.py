@@ -14,7 +14,7 @@ def content():
 
 
 TITLES = {
-    "about": "About Bongora",
+    "about": "About BongoraBD",
     "buy": "How to buy",
     "faq": "Frequently Asked Questions",
     "shipping": "Shipping Policy",
@@ -72,8 +72,8 @@ def render(h, frontend):
     if content_replaced != 1:
         raise ValueError("Information page is missing its content article")
     page = page.replace(
-        "<title>Bongora Information</title>",
-        "<title>" + escape(title) + " | Bongora</title>",
+        "<title>BongoraBD Information</title>",
+        "<title>" + escape(title) + " | BongoraBD</title>",
     )
     schema = {
         "@context": "https://schema.org",
@@ -98,14 +98,14 @@ def render(h, frontend):
         + escape(description, quote=True)
         + '"><meta name="robots" content="index,follow"><link rel="canonical" href="'
         + escape(canonical, quote=True)
-        + '"><meta property="og:type" content="website"><meta property="og:site_name" content="Bongora"><meta property="og:locale" content="bn_BD"><meta property="og:title" content="'
-        + escape(title + " | Bongora", quote=True)
+        + '"><meta property="og:type" content="website"><meta property="og:site_name" content="BongoraBD"><meta property="og:locale" content="bn_BD"><meta property="og:title" content="'
+        + escape(title + " | BongoraBD", quote=True)
         + '"><meta property="og:description" content="'
         + escape(description, quote=True)
         + '"><meta property="og:url" content="'
         + escape(canonical, quote=True)
         + '"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="'
-        + escape(title + " | Bongora", quote=True)
+        + escape(title + " | BongoraBD", quote=True)
         + '"><meta name="twitter:description" content="'
         + escape(description, quote=True)
         + '"><script type="application/ld+json">'

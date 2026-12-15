@@ -2,6 +2,28 @@
 
 Last updated: 2026-12-15
 
+## Local storage safeguards and provider review — IMPLEMENTED
+
+- Added persistent, privacy-safe daily counters for public/private media
+  uploads, reads and private-file deletions; added the admin-only
+  `GET /api/admin/storage-usage` report.
+- Public and private uploads now fail closed when combined local media would
+  exceed 4 GiB or a proposed upload would leave less than 512 MiB free on the
+  host volume. Existing public serialization, image validation, private
+  encryption/access checks and per-owner quota remain in place.
+- Added focused tests for admin authorization, upload/read metering, and
+  suspension without a file write.
+- Tigris is not approved: public pricing says no card is needed to start its
+  free tier, but billing documentation says a valid card is required for
+  billing and monthly invoices are automatically charged. No provider-enforced
+  free-quota stop was established.
+- Local filesystem storage is the only implemented provider option, and is
+  only potentially zero-additional-cost when an actual host includes persistent
+  disk. The deployment candidate and its billing/backups are not verified.
+  Supabase, Cloudinary and Backblaze remain evaluation-only; no provider
+  credentials, deployment, staging change or production data migration was
+  performed.
+
 ## Tigris storage evaluation — BLOCKED on strict-$0 billing verification — 2026-12-15
 
 - Reviewed Tigris's official pricing, account, IAM, AWS JavaScript SDK,
@@ -12,13 +34,13 @@ Last updated: 2026-12-15
 - No provider-enforced hard spend cap or stop-at-free-quota control was
   established from the reviewed public documentation. Tigris is not approved
   for live storage while BongoraBD requires a guaranteed $0 ceiling.
-- Public plan eligibility/no-card-to-start is documented; the owner's specific
-  Tigris organization was not verified. No Tigris CLI config or Tigris/S3
-  credential environment variable names were present in this workspace process.
+- The owner's specific Tigris organization and billing setup were not
+  verified. No Tigris CLI config or Tigris/S3 credential environment variable
+  names were present in this workspace process.
 - Updated the migration report and active Cloudflare migration docs with the
   conditional Tigris architecture, compatibility constraints and usage-control
-  plan. No storage credentials, source implementation, live staging resources,
-  deployment or production data were changed.
+  plan. No storage credentials, live staging resources, deployment or
+  production data were changed.
 - Next gate: obtain provider/account-level confirmation that usage stops before
   charges, then verify the account and run a disposable-bucket Worker
   compatibility test. If the billing guarantee cannot be verified, do not

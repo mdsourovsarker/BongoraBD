@@ -43,7 +43,7 @@ def test_admin_panel_is_served_by_api_url():
     slash_response = client.get("/admin/")
 
     assert response.status_code == 200
-    assert "Bongora Chatbot Rules" in response.text
+    assert "BongoraBD Chatbot Rules" in response.text
     assert 'id="api-key"' in response.text
     assert slash_response.status_code == 200
 
@@ -144,6 +144,88 @@ def test_product_question_uses_verified_marketplace_data(monkeypatch):
     assert "Cotton shirt" in body["reply"]
     assert "BG-HN4K-P7R2WQ" in body["reply"]
     assert body["products"] == [product]
+
+
+def test_banglish_catalog_question_shows_verified_products(monkeypatch):
+    product = {
+        "id": 61,
+        "product_code": "BG-HN4K-P6T7V8",
+        "name": "Cotton scarf",
+        "price_paisa": 8500,
+        "available": True,
+        "available_stock": 3,
+        "store_name": "North Store",
+        "seller_code": "HN4K",
+        "url": "http://127.0.0.1:5500/product.html?id=61",
+    }
+    monkeypatch.setattr(main_module.repository, "get_or_create_session", lambda *_: 1)
+    monkeypatch.setattr(
+        main_module.repository,
+        "get_last_messages",
+        lambda *_args, **_kwargs: [],
+    )
+    monkeypatch.setattr(main_module.repository, "add_message", lambda *_: 1)
+    monkeypatch.setattr(
+        main_module.marketplace_catalog,
+        "browse",
+        lambda: {"products": [product], "alternatives": []},
+    )
+
+    response = client.post(
+        "/api/chat/send",
+        json={
+            "session_token": "61a843f9-81a2-4e31-b8d9-2dc67ff84c11",
+            "message": "Ki ki product ache jante pari",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["metadata"]["intent"] == "catalog_navigation"
+    assert body["metadata"]["catalog_status"] == "grounded"
+    assert body["metadata"]["provider"] == "marketplace"
+    assert body["metadata"]["language"] == "banglish"
+    assert body["products"] == [product]
+    assert body["links"] == [
+        {
+            "label": "সব পণ্য দেখুন",
+            "url": settings.marketplace_api_url + "/products.html",
+        }
+    ]
+    assert "Cotton scarf" not in body["reply"]
+    assert "approved catalog" in body["reply"]
+
+
+def test_empty_catalog_question_does_not_claim_products_are_available(monkeypatch):
+    monkeypatch.setattr(main_module.repository, "get_or_create_session", lambda *_: 1)
+    monkeypatch.setattr(
+        main_module.repository,
+        "get_last_messages",
+        lambda *_args, **_kwargs: [],
+    )
+    monkeypatch.setattr(main_module.repository, "add_message", lambda *_: 1)
+    monkeypatch.setattr(
+        main_module.marketplace_catalog,
+        "browse",
+        lambda: {"products": [], "alternatives": []},
+    )
+
+    response = client.post(
+        "/api/chat/send",
+        json={
+            "session_token": "62a843f9-81a2-4e31-b8d9-2dc67ff84c11",
+            "message": "Ki ki product ache jante pari",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["metadata"]["intent"] == "catalog_navigation"
+    assert body["metadata"]["catalog_status"] == "grounded"
+    assert body["metadata"]["provider"] == "marketplace"
+    assert body["products"] == []
+    assert body["links"] == []
+    assert "kono product list kora nei" in body["reply"]
 
 
 def test_stock_out_reply_is_polite_varied_and_uses_verified_alternatives(monkeypatch):
@@ -303,9 +385,9 @@ def test_ai_brain_routes_and_language():
     assert brain.detect_language("অর্ডার ট্র্যাক করতে চাই") == "bn"
     assert brain.detect_language("Please track my order") == "en"
     assert brain.detect_language("Amar order kibhabe track korbo?") == "banglish"
-    assert brain.detect_language("Bongorar owner k?") == "banglish"
-    assert brain.detect_language("Bongora owner?") == "en"
-    assert brain.detect_intent("Bongorar owner k?") == "company_founder"
+    assert brain.detect_language("BongoraBD-r owner k?") == "banglish"
+    assert brain.detect_language("BongoraBD owner?") == "en"
+    assert brain.detect_intent("BongoraBD-r owner k?") == "company_founder"
     assert brain.detect_intent("অর্ডার ট্র্যাক") == "order_tracking"
     assert brain.detect_intent("Recommend a phone") == "product_recommendation"
     assert brain.detect_intent("দাম বেশি, discount আছে?") == "sales_objection"
@@ -315,7 +397,7 @@ def test_ai_brain_routes_and_language():
 def test_founder_question_never_invents_identity():
     brain = AIBrain(replace(settings, ai_provider="gemini"))
     result = brain.generate_reply(
-        "Bongora-এর প্রতিষ্ঠাতা কে?",
+        "BongoraBD-এর প্রতিষ্ঠাতা কে?",
         "/",
         [],
     )
@@ -334,7 +416,7 @@ def test_live_chat_endpoint_guards_founder_question(monkeypatch):
         "/api/chat/send",
         json={
             "session_token": "f8ac0cf1-8c5c-44be-b77c-ae742e0b9089",
-            "message": "Who is the founder of Bongora?",
+            "message": "Who is the founder of BongoraBD?",
             "page_path": "/",
         },
     )
@@ -359,7 +441,7 @@ def test_banglish_owner_question_uses_verified_marketplace_about(monkeypatch):
         "/api/chat/send",
         json={
             "session_token": "2f6cc0e7-7c19-48a5-b76d-0ef6ea3bb2cb",
-            "message": "Bongorar owner k?",
+            "message": "BongoraBD-r owner k?",
         },
     )
 
@@ -380,11 +462,31 @@ def test_affirmative_reply_to_collection_offer_returns_real_link(monkeypatch):
         lambda *_args, **_kwargs: [
             {
                 "sender_type": "assistant",
-                "message": "চাইলে আমি Bongora collection page-এর link দিতে পারি।",
+                "message": "চাইলে আমি BongoraBD collection page-এর link দিতে পারি।",
             }
         ],
     )
     monkeypatch.setattr(main_module.repository, "add_message", lambda *_: 1)
+    monkeypatch.setattr(
+        main_module.marketplace_catalog,
+        "browse",
+        lambda: {
+            "products": [
+                {
+                    "id": 71,
+                    "product_code": "BG-HN4K-P7R2WQ",
+                    "name": "Cotton shirt",
+                    "price_paisa": 12500,
+                    "available": True,
+                    "available_stock": 7,
+                    "store_name": "North Store",
+                    "seller_code": "HN4K",
+                    "url": "http://127.0.0.1:5500/product.html?id=71",
+                }
+            ],
+            "alternatives": [],
+        },
+    )
 
     response = client.post(
         "/api/chat/send",
@@ -521,7 +623,7 @@ def test_admin_rules_crud(monkeypatch):
             "rule_name": "QA welcome rule",
             "trigger_event": "on_first_visit",
             "action_type": "Static Message",
-            "static_message": "Welcome to Bongora.",
+            "static_message": "Welcome to BongoraBD.",
             "assigned_role": "Customer Support",
             "trigger_config": {"delay_seconds": 2},
             "priority": 10,

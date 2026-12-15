@@ -1,15 +1,18 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Bongora Local Launcher
+title BongoraBD Local Launcher
 echo =========================================
-echo   Bongora - Local Development Server
+echo   BongoraBD - Local Development Server
 echo =========================================
 echo.
 
+set "BONGORA_CHATBOT_API_URL=http://127.0.0.1:8000"
+
 call :marketplace_is_running
+if errorlevel 2 goto marketplace_needs_restart
 if not errorlevel 1 (
-  echo Bongora is already running. Reusing the existing server.
+  echo BongoraBD is already running. Reusing the existing server.
   goto marketplace_ready
 )
 
@@ -33,27 +36,26 @@ if not defined BOOTSTRAP_PYTHON (
   exit /b 1
 )
 
-echo Preparing Bongora's project-local Python environment...
+echo Preparing BongoraBD's project-local Python environment...
 %BOOTSTRAP_PYTHON% Setup_Bongora.py
 if errorlevel 1 (
-  echo ERROR: Bongora setup failed. Check the message above and try again.
+  echo ERROR: BongoraBD setup failed. Check the message above and try again.
   pause
   exit /b 1
 )
 set "BONGORA_PYTHON=%CD%\.venv\Scripts\python.exe"
 
-echo Starting the Bongora marketplace server...
-start "Bongora Marketplace Server" /D "%CD%" "%BONGORA_PYTHON%" backend\server.py serve --port 5500
+echo Starting the BongoraBD marketplace server...
+start "BongoraBD Marketplace Server" /D "%CD%" "%BONGORA_PYTHON%" backend\server.py serve --port 5500
 call :wait_for_marketplace
 if errorlevel 1 (
-  echo ERROR: Bongora did not start on port 5500.
-  echo Check the Bongora Marketplace Server window for details.
+  echo ERROR: BongoraBD did not start on port 5500.
+  echo Check the BongoraBD Marketplace Server window for details.
   pause
   exit /b 1
 )
 
 :marketplace_ready
-set "BONGORA_CHATBOT_API_URL=http://127.0.0.1:8000"
 set "CHATBOT_SKIP_BROWSER=1"
 echo Starting the integrated AI chatbot...
 call "%~dp0chatbot\Start Chatbot.bat"
@@ -62,13 +64,19 @@ if errorlevel 1 (
 )
 
 echo.
-echo Opening Bongora in your browser: http://127.0.0.1:5500/
+echo Opening BongoraBD in your browser: http://127.0.0.1:5500/
 start "" "http://127.0.0.1:5500/"
-echo Keep the marketplace and chatbot server windows open while using Bongora.
+echo Keep the marketplace and chatbot server windows open while using BongoraBD.
 exit /b 0
 
+:marketplace_needs_restart
+echo ERROR: BongoraBD is running without the integrated chat widget.
+echo Close the BongoraBD Marketplace Server window, then click this launcher again.
+pause
+exit /b 1
+
 :marketplace_is_running
-powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; try { $data=Invoke-RestMethod 'http://127.0.0.1:5500/api/version' -TimeoutSec 2; if ($data.version -and $data.seller_registration -eq 'separate') { exit 0 } } catch {}; exit 1" >nul 2>&1
+powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; try { $data=Invoke-RestMethod 'http://127.0.0.1:5500/api/version' -TimeoutSec 2; if ($data.version -and $data.seller_registration -eq 'separate') { $page=Invoke-WebRequest 'http://127.0.0.1:5500/' -UseBasicParsing -TimeoutSec 2; if ($page.Content.Contains('chatbot-widget.js')) { exit 0 }; exit 2 } } catch {}; exit 1" >nul 2>&1
 exit /b %errorlevel%
 
 :wait_for_marketplace

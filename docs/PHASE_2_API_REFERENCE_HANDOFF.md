@@ -8,7 +8,7 @@ Priority: Next roadmap task
 ## Objective
 
 Create a maintained API reference at `docs/api/API_REFERENCE.md` that accurately
-describes the existing Bongora HTTP API. The master tracker lists this as the
+describes the existing BongoraBD HTTP API. The master tracker lists this as the
 next pending Phase 2 task. Phase 1 is recorded complete, so the frontend-first
 gate is satisfied.
 
