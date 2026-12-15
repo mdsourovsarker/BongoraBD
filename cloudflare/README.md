@@ -53,10 +53,12 @@ display names and free text can contain personal information. Only use
 `--include-public-reviews` after the owner has explicitly approved that data
 transfer.
 
-The owner declined R2. Do not create an R2 subscription or bucket. Public media
-has not been transferred; the current local export contains no media references.
-Private document delivery remains unavailable until an alternative secure
-storage provider is explicitly selected.
+Tigris is being evaluated as an S3-compatible storage candidate. Its published
+free limits are verified, but charges beyond those limits and a provider-side
+hard $0 spending cap are not resolved. Do not configure credentials, enable
+storage writes or deploy a storage change until the billing gate passes. Public
+media has not been transferred; the current local export contains no media
+references. Private document delivery remains unavailable.
 
 ## GitHub validation
 
@@ -285,15 +287,15 @@ own review and verification.
 
 `catalog:media-copy` copies only manifest-listed public media into a local
 folder and performs no upload. It is not currently used because the local export
-has no media references and the owner declined R2. Do not copy
+has no media references and the storage-provider billing gate is unresolved. Do not copy
 `backend/uploads/` wholesale. Do not upload images or private documents to a
 third-party provider without explicit approval.
 
 ## Deployment safety
 
 `workers_dev` is disabled and the staging config has no production route. Its
-D1 binding targets the owner-approved staging database; it has no R2 binding,
-production route or production secrets.
+D1 binding targets the owner-approved staging database; it has no object-storage
+binding, production route or production secrets.
 Do not run `wrangler deploy` until a separate production config has verified
 account resources, migrations, data comparison and rollback controls. A
 dry-run only bundles code; it does not validate account resources or production

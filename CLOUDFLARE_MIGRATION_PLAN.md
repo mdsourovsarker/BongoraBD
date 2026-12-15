@@ -18,7 +18,6 @@ account, current usage, or future price changes:
 |---|---|
 | Workers | 100,000 requests/day; 10 ms CPU/request; 128 MB memory; 50 subrequests/request |
 | D1 | 5 million rows read/day; 100,000 rows written/day; 5 GB total account storage; 500 MB/database; 10 databases |
-| R2 Standard | 10 GB-month storage; 1 million Class A and 10 million Class B operations/month; egress free |
 | Workers KV | 100,000 reads/day; 1,000 writes, deletes and list operations/day; 1 GB stored |
 
 Important impact:
@@ -26,16 +25,16 @@ Important impact:
 - D1 Free storage is capped at 500 MB per database and 5 GB for the account.
 - D1 queries stop after daily read/write limits are reached; this is a service
   availability concern for order and account data, not just a performance limit.
-- R2's Free tier applies to Standard storage; external services such as email,
-  SMS, courier and payment providers can charge separately.
 - Workers Free CPU is 10 ms per invocation; SSR and image processing should
   not be assumed to fit without measurement.
+- Tigris has a separate published free allowance and usage-based overages; its
+  strict-$0 billing behavior is not yet verified. See the Tigris evaluation in
+  `MIGRATION_REPORT.md`; no storage provider may be enabled before that gate.
 
 Sources: [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/),
 [Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
 [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/),
 [D1 limits](https://developers.cloudflare.com/d1/platform/limits/),
-[R2 pricing](https://developers.cloudflare.com/r2/pricing/), and
 [KV pricing](https://developers.cloudflare.com/kv/platform/pricing/).
 
 ## Baseline
@@ -73,13 +72,16 @@ definitions and private-media controls.
 
 ### Object storage
 
-- R2 was declined by the owner; do not activate or create an R2 subscription or
-  bucket.
-- Public media may use Workers Static Assets only after reviewing source
-  content, payload size and deployment limits. The current local export has no
-  media references.
-- Private KYC/sensitive documents remain blocked until an alternative
-  owner-approved storage provider supports authenticated delivery.
+- Tigris is the evaluated S3-compatible candidate, not an approved live
+  dependency. Its free allowance is documented, but charges are metered beyond
+  that allowance and a provider-enforced $0 hard stop has not been verified.
+- Keep media reads/writes disabled until account eligibility, no-charge behavior
+  and Worker integration are verified. No Tigris credentials or live bucket
+  should be configured before this gate passes.
+- If approved, keep public and private buckets private and proxy both through
+  Worker routes. Preserve `/uploads/{name}` URLs, validate the public media
+  manifest and current catalog reference, and retain authenticated,
+  ownership-scoped private-file delivery.
 - Do not use D1/KV as an unreviewed substitute for object storage.
 
 ### Cache
@@ -100,7 +102,7 @@ definitions and private-media controls.
 
 1. Add TypeScript/Workers tooling and staging configuration.
 2. Add D1 binding names and migration directories.
-3. Keep R2 disabled and document the public-media and private-storage blocker.
+3. Keep media storage disabled pending the Tigris billing/account gate.
 4. Add local unit/API tests.
 5. Do not connect production credentials.
 
@@ -131,8 +133,9 @@ definitions and private-media controls.
 
 1. Port sale snapshots and financial entries.
 2. Port refunds, payouts and independent approvals.
-3. Keep private-media delivery disabled until an approved storage provider is
-   selected; preserve authorization requirements.
+3. Keep private-media delivery disabled until Tigris passes the strict-$0
+   billing gate and a disposable-bucket integration test; preserve authorization
+   requirements.
 4. Run audit and reauthentication tests.
 
 ### Milestone 7: Shadow and cutover rehearsal
@@ -179,8 +182,8 @@ The product metadata read returns canonical paths, SEO
 overrides/templates, Open Graph fields and Product JSON-LD for approved
 products. Canonical product paths render a read-only HTML page; known historical
 slugs redirect with 301. Public media has no configured source; no object is
-served while the approved media reference is absent. R2 remains disabled at the
-owner's request, and the current local export has no media references. Product
+served while the approved media reference is absent. No storage provider is
+configured, and the current local export has no media references. Product
 purchases remain staging-only. A read-only catalog export found 41 public
 categories and no stores, products, articles, reviews or media; customer review
 data is excluded by default. The 41 source categories were imported into
@@ -210,16 +213,15 @@ passes 41/41 tests, typecheck passes, and Wrangler dry-run bundles successfully.
 After installing the Microsoft VC++ x64 runtime and restarting Windows, local
 D1 migrations applied successfully;
 `wrangler dev --local` started and `/healthz` returned HTTP 200. These checks do
-not validate remote D1/R2 or production. Wrangler browser login is now
+not validate remote D1, object storage or production. Wrangler browser login is now
 authenticated (`wrangler whoami` succeeded). Initial read-only inventory found
-no configured staging D1 and R2 was not enabled. After owner approval, the
+no configured staging D1. After owner approval, the
 empty `bongora-catalog-staging` D1 database was created in APAC and the
 Wrangler binding was updated. Local migrations and a Wrangler dry-run passed
 with that binding. After separate approval, remote D1 migrations were applied;
 `wrangler d1 migrations list CATALOG --remote` reports no migrations to apply.
-No production data has been written. The owner declined R2, so no R2
-subscription or bucket was created. Existing SQLite user credentials have not
-been exported or imported.
+No production data has been written. No object-storage provider was configured.
+Existing SQLite user credentials have not been exported or imported.
 
 Migration `0013_customer_session_api.sql` adds the customer display name field.
 The Worker supports customer-only `/api/signup`, `/api/signin`, `/api/signout`

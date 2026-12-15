@@ -1,6 +1,28 @@
 # BongoraBD Project Progress
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
+
+## Tigris storage evaluation — BLOCKED on strict-$0 billing verification — 2026-12-15
+
+- Reviewed Tigris's official pricing, account, IAM, AWS JavaScript SDK,
+  presigned-URL and bucket-settings documentation. The public free tier
+  advertises 5 GiB Standard storage, 10,000 Class A requests, 100,000 Class B
+  requests per month and zero egress; usage beyond the free allowance is
+  metered.
+- No provider-enforced hard spend cap or stop-at-free-quota control was
+  established from the reviewed public documentation. Tigris is not approved
+  for live storage while BongoraBD requires a guaranteed $0 ceiling.
+- Public plan eligibility/no-card-to-start is documented; the owner's specific
+  Tigris organization was not verified. No Tigris CLI config or Tigris/S3
+  credential environment variable names were present in this workspace process.
+- Updated the migration report and active Cloudflare migration docs with the
+  conditional Tigris architecture, compatibility constraints and usage-control
+  plan. No storage credentials, source implementation, live staging resources,
+  deployment or production data were changed.
+- Next gate: obtain provider/account-level confirmation that usage stops before
+  charges, then verify the account and run a disposable-bucket Worker
+  compatibility test. If the billing guarantee cannot be verified, do not
+  activate Tigris.
 
 ## Cloudflare migration hardening — IMPLEMENTED — 2026-12-14
 
